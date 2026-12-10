@@ -462,6 +462,9 @@ function PanelBody({
 	);
 }
 
+// The panel shows every username with "@", so people will type it too.
+const typedName = (typed: string) => typed.trim().replace(/^@/, "");
+
 function InviteForm({
 	classId,
 	input,
@@ -482,7 +485,10 @@ function InviteForm({
 	const send = useMutation({
 		mutationFn: (name: string) => orThrow(inviteFn({ data: { classId, username: name, role } })),
 		onSuccess: () => setUsername(""),
-		onError: (error) => setMessage(messageFor(error)),
+		// A reply about a name the teacher has already typed over would read as being about the new one.
+		onError: (error, name) => {
+			if (name === typedName(username)) setMessage(messageFor(error));
+		},
 		onSettled: async (_, error) => {
 			input.current?.focus();
 			await onSent(error);
@@ -491,8 +497,7 @@ function InviteForm({
 
 	function onSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		// The panel shows every username with "@", so people will type it too.
-		const name = username.trim().replace(/^@/, "");
+		const name = typedName(username);
 		setMessage("");
 		setBadName(false);
 		if (!name) {

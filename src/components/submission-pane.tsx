@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Undo2 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
 	FileList,
 	GradeResult,
@@ -56,8 +56,16 @@ export function SubmissionPane({
 	onDone?: () => Promise<void>;
 }) {
 	const { submission, stepTitle, dueAt, name } = target;
-	// The grade form vanishes on success, so without this the teacher only sees things move.
+	// The grade form vanishes on success, so without this the teacher only sees things move. It
+	// clears itself, so it can't still read "Dikembalikan" once the student has handed in again.
 	const [saved, setSaved] = useState("");
+	const clearSaved = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(clearSaved.current), []);
+	const showSaved = (message: string) => {
+		setSaved(message);
+		clearTimeout(clearSaved.current);
+		clearSaved.current = setTimeout(() => setSaved(""), 5000);
+	};
 	const resubmitted = (submission?.events.filter((e) => e.action === "submit").length ?? 0) > 1;
 	const last = submission ? lastSubmit(submission) : null;
 	const lastReturn = submission?.events.reduce<SubmissionView["events"][number] | undefined>(
@@ -109,7 +117,7 @@ export function SubmissionPane({
 					rubric={target.rubric}
 					scored={target.scored}
 					onDone={onDone}
-					onSaved={setSaved}
+					onSaved={showSaved}
 				/>
 			) : null}
 		</section>
