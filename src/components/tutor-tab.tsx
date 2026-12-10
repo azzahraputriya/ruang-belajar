@@ -32,6 +32,8 @@ type TabProps = {
 	userId: string;
 	classId: ClassId;
 	stepId: StepId;
+	// The quiz's title, for the sheet headers, which have no header of their own above them.
+	stepTitle: string;
 	// This quiz's questions in order, so a chat can be labelled "soal 2" the way students see it.
 	questionIds: readonly QuestionId[];
 };
@@ -40,7 +42,7 @@ type TabProps = {
 const threadsHere = (threads: readonly ClassTutorThread[] | undefined, stepId: StepId) =>
 	threads?.filter((thread) => thread.stepId === stepId) ?? [];
 
-export function TutorTab({ userId, classId, stepId, questionIds }: TabProps) {
+export function TutorTab({ userId, classId, stepId, stepTitle, questionIds }: TabProps) {
 	const status = useQuery(tutorStatusQuery(userId, classId));
 	const threads = useQuery(classTutorThreadsQuery(userId, classId, true));
 	const { chat } = stepRoute.useSearch();
@@ -105,6 +107,7 @@ export function TutorTab({ userId, classId, stepId, questionIds }: TabProps) {
 				userId={userId}
 				classId={classId}
 				stepId={stepId}
+				stepTitle={stepTitle}
 				thread={open}
 				number={open ? numberOf(open.questionId) : 0}
 			/>
@@ -197,12 +200,14 @@ function ThreadSheet({
 	userId,
 	classId,
 	stepId,
+	stepTitle,
 	thread,
 	number,
 }: {
 	userId: string;
 	classId: ClassId;
 	stepId: StepId;
+	stepTitle: string;
 	thread: ClassTutorThread | undefined;
 	number: number;
 }) {
@@ -226,21 +231,28 @@ function ThreadSheet({
 					<>
 						<SheetHeader className="border-b">
 							<SheetTitle>Percakapan {thread.name}</SheetTitle>
-							<SheetDescription>Soal {number}</SheetDescription>
+							<SheetDescription>
+								Soal {number} · {stepTitle}
+							</SheetDescription>
 						</SheetHeader>
-						<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
-							<div className="grid gap-1 border-b pb-3">
-								<p className="text-sm font-medium">
-									{thread.name} · soal {number}
-								</p>
-								<p className="text-xs text-muted-foreground">
-									@{thread.username} · {thread.messages} pesan
-									{thread.lastMessageAt ? ` · terakhir ${formatDayTime(thread.lastMessageAt)}` : ""}
-								</p>
-								<p className="mt-1 text-sm text-pretty">{thread.prompt}</p>
+						{/* The turns scroll, the "read only" line stays put, as in the student's sheet. */}
+						<div className="flex min-h-0 flex-1 flex-col">
+							<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
+								<div className="grid gap-1 border-b pb-3">
+									<p className="text-sm font-medium">
+										{thread.name} · soal {number}
+									</p>
+									<p className="text-xs text-muted-foreground">
+										@{thread.username} · {thread.messages} pesan
+										{thread.lastMessageAt
+											? ` · terakhir ${formatDayTime(thread.lastMessageAt)}`
+											: ""}
+									</p>
+									<p className="mt-1 text-sm text-pretty">{thread.prompt}</p>
+								</div>
+								<Turns userId={userId} threadId={thread.threadId} />
 							</div>
-							<Turns userId={userId} threadId={thread.threadId} />
-							<p className="mt-auto border-t pt-3 text-xs text-muted-foreground">
+							<p className="border-t px-4 pt-3 pb-4 text-xs text-muted-foreground">
 								Hanya bisa dibaca.
 							</p>
 						</div>

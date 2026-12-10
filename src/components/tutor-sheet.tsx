@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircle, Send } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -67,6 +67,7 @@ type EntryProps = {
 	answer: string;
 	// "percobaan 2/3", for the line that keeps the stakes in view.
 	attemptLabel: string;
+	stepTitle: string;
 };
 
 // The button under a wrong row. The chat loads when it opens, not with the result list.
@@ -87,7 +88,9 @@ export function TutorEntry(props: EntryProps) {
 			>
 				<SheetHeader className="border-b">
 					<SheetTitle>Tutor AI</SheetTitle>
-					<SheetDescription>Soal {props.number}</SheetDescription>
+					<SheetDescription>
+						Soal {props.number} · {props.stepTitle}
+					</SheetDescription>
 				</SheetHeader>
 				{/* Mounted only while open, so the typed message and any error start fresh each time. */}
 				<TutorBody {...props} />
@@ -111,6 +114,7 @@ function TutorBody({
 	const [text, setText] = useState("");
 	// The student's turn while the model is answering. Nothing is stored until the reply lands.
 	const [sending, setSending] = useState<string | null>(null);
+	const scroll = useRef<HTMLDivElement>(null);
 
 	const refresh = () => queryClient.invalidateQueries({ queryKey: ["tutor"] });
 
@@ -137,6 +141,14 @@ function TutorBody({
 		onSuccess: refresh,
 	});
 
+	const turns = chat.data?.ok ? chat.data.messages.length : 0;
+	// The newest turn is the one worth reading, so a reopened chat and a fresh reply both land at it.
+	useEffect(() => {
+		const box = scroll.current;
+		if (box) box.scrollTop = box.scrollHeight;
+		// oxlint-disable-next-line react/exhaustive-effect-dependencies -- Both are triggers, not values the effect reads: a new turn or a send is exactly when the thread should jump to the bottom.
+	}, [turns, sending]);
+
 	const recap = <QuestionRecap prompt={prompt} answer={answer} />;
 
 	if (chat.isPending) {
@@ -156,13 +168,17 @@ function TutorBody({
 	}
 	if (!chat.data.ok && chat.data.reason === "no_consent") {
 		return (
-			<Body>
+			<Body
+				footer={
+					<ConsentActions
+						onAgree={() => agree.mutate()}
+						pending={agree.isPending}
+						error={agree.isError ? "Tidak bisa menyimpan persetujuan. Coba lagi." : ""}
+					/>
+				}
+			>
 				{recap}
-				<Consent
-					onAgree={() => agree.mutate()}
-					pending={agree.isPending}
-					error={agree.isError ? "Tidak bisa menyimpan persetujuan. Coba lagi." : ""}
-				/>
+				<Consent />
 			</Body>
 		);
 	}
@@ -185,7 +201,60 @@ function TutorBody({
 	else if (repliesLeft === 0) slot = "daily_cap";
 
 	return (
-		<Body>
+		<Body
+			scrollRef={scroll}
+			footer={
+				<>
+					{slot === "unavailable" ? (
+						<>
+							<p className="text-sm text-muted-foreground">Tutor belum tersedia.</p>
+							<Input disabled placeholder="Tutor belum tersedia" />
+						</>
+					) : null}
+					{slot === "daily_cap" ? (
+						<>
+							<p className="text-sm">
+								<span className="font-medium text-amber-700">Batas harian tercapai.</span> {cap}{" "}
+								balasan tutor terpakai hari ini. Bisa lanjut besok pukul 00.00 WIB. Hubungi guru
+								tentang soal ini kalau tidak bisa menunggu.
+							</p>
+							<Input disabled placeholder="Tutor tidak bisa dibalas hari ini" />
+						</>
+					) : null}
+					{slot === "ready" ? (
+						<form
+							className="flex gap-2"
+							onSubmit={(event) => {
+								event.preventDefault();
+								if (trimmed) send.mutate(trimmed);
+							}}
+						>
+							<Input
+								className="flex-1"
+								placeholder="Tulis pertanyaanmu"
+								maxLength={MAX_CHARS}
+								aria-label="Pertanyaanmu"
+								value={text}
+								disabled={send.isPending}
+								onChange={(event) => setText(event.target.value)}
+							/>
+							<Button
+								type="submit"
+								size="icon"
+								aria-label="Kirim"
+								disabled={!trimmed || send.isPending}
+							>
+								<Send />
+							</Button>
+						</form>
+					) : null}
+					<p role="alert" className="text-sm text-destructive empty:hidden">
+						{refusalMessage(send.error, SEND_REFUSED, "Tutor tidak menjawab. Coba kirim lagi.")}
+					</p>
+					<WithdrawConsent onConfirm={() => withdraw.mutate()} pending={withdraw.isPending} />
+				</>
+			}
+		>
 			{recap}
 			<p className="text-xs text-muted-foreground">
 				Soal {number} · {attemptLabel}, sisa {attemptsLeft} · balasan tutor hari ini{" "}
@@ -194,63 +263,26 @@ function TutorBody({
 			</p>
 
 			<Thread messages={messages} pending={sending} />
-
-			<div className="mt-auto grid gap-2 border-t bg-background pt-3">
-				{slot === "unavailable" ? (
-					<>
-						<p className="text-sm text-muted-foreground">Tutor belum tersedia.</p>
-						<Input disabled placeholder="Tutor belum tersedia" />
-					</>
-				) : null}
-				{slot === "daily_cap" ? (
-					<>
-						<p className="text-sm">
-							<span className="font-medium text-amber-700">Batas harian tercapai.</span> {cap}{" "}
-							balasan tutor terpakai hari ini. Bisa lanjut besok pukul 00.00 WIB. Hubungi guru
-							tentang soal ini kalau tidak bisa menunggu.
-						</p>
-						<Input disabled placeholder="Tutor tidak bisa dibalas hari ini" />
-					</>
-				) : null}
-				{slot === "ready" ? (
-					<form
-						className="flex gap-2"
-						onSubmit={(event) => {
-							event.preventDefault();
-							if (trimmed) send.mutate(trimmed);
-						}}
-					>
-						<Input
-							className="flex-1"
-							placeholder="Tulis pertanyaanmu"
-							maxLength={MAX_CHARS}
-							aria-label="Pertanyaanmu"
-							value={text}
-							disabled={send.isPending}
-							onChange={(event) => setText(event.target.value)}
-						/>
-						<Button
-							type="submit"
-							size="icon"
-							aria-label="Kirim"
-							disabled={!trimmed || send.isPending}
-						>
-							<Send />
-						</Button>
-					</form>
-				) : null}
-				<p role="alert" className="text-sm text-destructive empty:hidden">
-					{refusalMessage(send.error, SEND_REFUSED, "Tutor tidak menjawab. Coba kirim lagi.")}
-				</p>
-				<WithdrawConsent onConfirm={() => withdraw.mutate()} pending={withdraw.isPending} />
-			</div>
 		</Body>
 	);
 }
 
-function Body({ children }: { children: React.ReactNode }) {
+function Body({
+	children,
+	footer,
+	scrollRef,
+}: {
+	children: React.ReactNode;
+	footer?: React.ReactNode;
+	scrollRef?: React.Ref<HTMLDivElement>;
+}) {
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">{children}</div>
+		<div className="flex min-h-0 flex-1 flex-col">
+			<div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
+				{children}
+			</div>
+			{footer ? <div className="grid gap-2 border-t px-4 pt-3 pb-4">{footer}</div> : null}
+		</div>
 	);
 }
 
@@ -309,15 +341,7 @@ function Turn({ tutor, text, muted }: { tutor: boolean; text: string; muted?: bo
 }
 
 // Word for word from mocks/tutor/consent-draft.md, which Afief approved.
-function Consent({
-	onAgree,
-	pending,
-	error,
-}: {
-	onAgree: () => void;
-	pending: boolean;
-	error: string;
-}) {
+function Consent() {
 	return (
 		<>
 			<p className="text-sm font-medium">Pakai tutor AI?</p>
@@ -340,20 +364,33 @@ function Consent({
 				</li>
 				<li>Kamu bisa berhenti kapan saja.</li>
 			</ul>
-			<div className="mt-auto grid gap-2 border-t pt-3">
-				<p role="alert" className="text-sm text-destructive empty:hidden">
-					{error}
-				</p>
-				<div className="flex gap-2">
-					<Button type="button" disabled={pending} onClick={onAgree}>
-						Setuju dan mulai
+		</>
+	);
+}
+
+function ConsentActions({
+	onAgree,
+	pending,
+	error,
+}: {
+	onAgree: () => void;
+	pending: boolean;
+	error: string;
+}) {
+	return (
+		<>
+			<p role="alert" className="text-sm text-destructive empty:hidden">
+				{error}
+			</p>
+			<div className="flex gap-2">
+				<Button type="button" disabled={pending} onClick={onAgree}>
+					Setuju dan mulai
+				</Button>
+				<SheetClose asChild>
+					<Button type="button" variant="ghost">
+						Nanti saja
 					</Button>
-					<SheetClose asChild>
-						<Button type="button" variant="ghost">
-							Nanti saja
-						</Button>
-					</SheetClose>
-				</div>
+				</SheetClose>
 			</div>
 		</>
 	);

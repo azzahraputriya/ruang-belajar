@@ -117,7 +117,13 @@ export function StepReader({ userId, classId, step, modules, statusById }: StepR
 	if (step.kind === "quiz") {
 		return (
 			<StepArticle kind={step.kind} title={step.title} dueAt={module?.dueAt ?? null}>
-				<QuizTaker userId={userId} classId={classId} stepId={step.id} nextStepId={next?.id} />
+				<QuizTaker
+					userId={userId}
+					classId={classId}
+					stepId={step.id}
+					stepTitle={step.title}
+					nextStepId={next?.id}
+				/>
 			</StepArticle>
 		);
 	}

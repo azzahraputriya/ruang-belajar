@@ -242,6 +242,7 @@ function QuizResult({
 	quiz,
 	attempt,
 	askable,
+	stepTitle,
 	next,
 	onRetry,
 }: {
@@ -252,6 +253,7 @@ function QuizResult({
 	// The tutor is on for this class and the attempt below is the student's latest, which is the only
 	// one the server judges "wrong" from.
 	askable: boolean;
+	stepTitle: string;
 	next: React.ReactNode;
 	onRetry: () => void;
 }) {
@@ -308,6 +310,7 @@ function QuizResult({
 									prompt={q.prompt}
 									answer={answerText(q, attempt.answers[q.id])}
 									attemptLabel={`percobaan ${attempt.attemptNumber}/${quiz.settings.maxAttempts}`}
+									stepTitle={stepTitle}
 								/>
 							) : null
 						}
@@ -335,12 +338,14 @@ type QuizTakerProps = {
 	userId: string;
 	classId: ClassId;
 	stepId: StepId;
+	// Named in the tutor sheet, which sits beside the result list with no header of its own.
+	stepTitle: string;
 	nextStepId: StepId | undefined;
 };
 
 // The student's quiz: taking it when there's no attempt yet or they chose "Coba lagi", else the
 // result of their last attempt, which comes from the server so it survives a reload.
-export function QuizTaker({ userId, classId, stepId, nextStepId }: QuizTakerProps) {
+export function QuizTaker({ userId, classId, stepId, stepTitle, nextStepId }: QuizTakerProps) {
 	const queryClient = useQueryClient();
 	const { data: quiz } = useSuspenseQuery(quizQuery(userId, stepId));
 	const { data: tutor } = useQuery(tutorStatusQuery(userId, classId));
@@ -391,6 +396,7 @@ export function QuizTaker({ userId, classId, stepId, nextStepId }: QuizTakerProp
 			userId={userId}
 			classId={classId}
 			askable={(tutor?.enabled ?? false) && shown === last}
+			stepTitle={stepTitle}
 			next={
 				nextStepId ? (
 					<Button asChild>

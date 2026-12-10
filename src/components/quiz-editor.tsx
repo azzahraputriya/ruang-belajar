@@ -569,6 +569,7 @@ export function QuizEditor(props: QuizEditorProps) {
 						userId={userId}
 						classId={classId}
 						stepId={stepId}
+						stepTitle={saved.title}
 						questionIds={questions.map((q) => q.id)}
 					/>
 				</TabsContent>
