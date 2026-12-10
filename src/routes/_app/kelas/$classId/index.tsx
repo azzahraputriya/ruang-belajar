@@ -47,12 +47,7 @@ function NoSteps() {
 	const openInvite = useOpenInvite();
 
 	if (!teacher) {
-		return (
-			<PaneMessage
-				title="Kelas ini masih kosong."
-				description="Gurumu belum menambahkan langkah yang bisa kamu buka. Coba lagi nanti."
-			/>
-		);
+		return <PaneMessage title="Gurumu belum menambahkan langkah di kelas ini." />;
 	}
 	if (!emptyModuleId) {
 		return (
