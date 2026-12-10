@@ -516,7 +516,12 @@ function InviteForm({
 			<Input
 				ref={input}
 				value={username}
-				onChange={(event) => setUsername(event.target.value)}
+				onChange={(event) => {
+					setUsername(event.target.value);
+					// A refusal was about the old name, so it must not stay red over a new one.
+					setMessage("");
+					setBadName(false);
+				}}
 				placeholder="Nama pengguna"
 				aria-label="Nama pengguna"
 				aria-invalid={badName ? true : undefined}
