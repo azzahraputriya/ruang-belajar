@@ -56,6 +56,8 @@ export function SubmissionPane({
 	onDone?: () => Promise<void>;
 }) {
 	const { submission, stepTitle, dueAt, name } = target;
+	// The grade form vanishes on success, so without this the teacher only sees things move.
+	const [saved, setSaved] = useState("");
 	const resubmitted = (submission?.events.filter((e) => e.action === "submit").length ?? 0) > 1;
 	const last = submission ? lastSubmit(submission) : null;
 	const lastReturn = submission?.events.reduce<SubmissionView["events"][number] | undefined>(
@@ -87,6 +89,7 @@ export function SubmissionPane({
 					) : null}
 				</p>
 			</div>
+			<output className="text-sm text-emerald-700 empty:hidden">{saved}</output>
 			{state ? <p className="text-sm text-muted-foreground">{state}</p> : null}
 			{/* What the teacher asked for, while it still matters: waiting on the student, or handed in again. */}
 			{lastReturn?.comment &&
@@ -106,6 +109,7 @@ export function SubmissionPane({
 					rubric={target.rubric}
 					scored={target.scored}
 					onDone={onDone}
+					onSaved={setSaved}
 				/>
 			) : null}
 		</section>
@@ -117,11 +121,13 @@ function GradeForm({
 	rubric,
 	scored,
 	onDone,
+	onSaved,
 }: {
 	submission: SubmissionView;
 	rubric: Rubric | undefined;
 	scored: boolean;
 	onDone: (() => Promise<void>) | undefined;
+	onSaved: (message: string) => void;
 }) {
 	const queryClient = useQueryClient();
 	const commentId = useId();
@@ -138,16 +144,17 @@ function GradeForm({
 		? rubric.reduce((sum, c) => sum + (Number.parseInt(points[c.id] ?? "", 10) || 0), 0)
 		: undefined;
 
-	const after = {
+	const after = (done: string) => ({
 		onSuccess: async () => {
+			onSaved(done);
 			await onDone?.();
 			await queryClient.invalidateQueries({ queryKey: ["grading"] });
 		},
-	};
+	});
 	const gradeIt = useMutation({
 		mutationFn: async (input: Parameters<typeof gradeFn>[0]["data"]["grade"]) =>
 			orThrow(await gradeFn({ data: { submissionId: submission.id, grade: input } })),
-		...after,
+		...after("Nilai tersimpan."),
 	});
 	const returnIt = useMutation({
 		mutationFn: async (text: string) =>
@@ -156,7 +163,7 @@ function GradeForm({
 					data: { submissionId: submission.id, input: { comment: text } },
 				}),
 			),
-		...after,
+		...after("Dikembalikan ke siswa."),
 	});
 	const pending = gradeIt.isPending || returnIt.isPending;
 
