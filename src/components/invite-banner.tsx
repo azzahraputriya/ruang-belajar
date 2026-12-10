@@ -42,7 +42,8 @@ export function useShowInvite() {
 
 type Answer = { inviteId: InviteId; classTitle: string; accept: boolean };
 
-export function InviteBanner() {
+// `className` places it. The class pages span the full width; the welcome page sits in a narrow column.
+export function InviteBanner({ className = "mx-4 mt-4 sm:mx-6" }: { className?: string }) {
 	const focus = useContext(InviteFocusContext);
 	const { user } = useRouteContext({ from: "/_app" });
 	const { data: invites } = useSuspenseQuery(myInvitesQuery(user.id));
@@ -78,14 +79,14 @@ export function InviteBanner() {
 		<>
 			{/* Mounted while empty, so the message is announced when it appears. */}
 			<output className="block">
-				{error ? <p className="mx-4 mt-4 text-sm text-destructive sm:mx-6">{error}</p> : null}
+				{error ? <p className={`${className} text-sm text-destructive`}>{error}</p> : null}
 			</output>
 			{invite ? (
 				<section
 					ref={focus?.bannerRef}
 					tabIndex={-1}
 					aria-label="Undangan kelas"
-					className="mx-4 mt-4 flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm outline-ring focus-visible:outline-2 sm:mx-6 sm:flex-row sm:items-center sm:gap-3"
+					className={`${className} flex flex-col gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm outline-ring focus-visible:outline-2 sm:flex-row sm:items-center sm:gap-3`}
 				>
 					<p className="flex-1 text-pretty">
 						<b className="font-medium">@{invite.invitedBy}</b> mengundangmu ke{" "}
