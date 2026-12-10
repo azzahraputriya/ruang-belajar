@@ -5,7 +5,7 @@ import { createFileRoute, Link, notFound, Outlet } from "@tanstack/react-router"
 import { type } from "arktype";
 import { useEffect } from "react";
 import { InviteBanner } from "#/components/invite-banner";
-import { MembersPanel } from "#/components/members-panel";
+import { MembersPanel, MembersPanelProvider } from "#/components/members-panel";
 import { SyllabusAside, SyllabusBar, type SyllabusProps } from "#/components/syllabus";
 import { ClassId } from "#/db/ids";
 import { ROLE_LABEL } from "#/lib/class-labels";
@@ -72,26 +72,28 @@ function ClassPage() {
 	};
 
 	return (
-		<div className="flex min-h-svh flex-col">
-			<header className="flex h-14 shrink-0 items-center gap-3 border-b px-4 sm:px-6">
-				<h1 title={cls.title} className="min-w-0 truncate font-medium">
-					{cls.title}
-				</h1>
-				<span className="shrink-0 text-sm text-muted-foreground">
-					{ROLE_LABEL[cls.myRole]}
-					{members.ok ? ` · ${members.members.length} anggota` : null}
-				</span>
-				<MembersPanel cls={cls} />
-			</header>
-			<InviteBanner />
-			<div className="flex flex-1">
-				<SyllabusAside {...syllabus} />
-				<div className="min-w-0 flex-1">
-					<SyllabusBar {...syllabus} />
-					<Outlet />
+		<MembersPanelProvider>
+			<div className="flex min-h-svh flex-col">
+				<header className="flex h-14 shrink-0 items-center gap-3 border-b px-4 sm:px-6">
+					<h1 title={cls.title} className="min-w-0 truncate font-medium">
+						{cls.title}
+					</h1>
+					<span className="shrink-0 text-sm text-muted-foreground">
+						{ROLE_LABEL[cls.myRole]}
+						{members.ok ? ` · ${members.members.length} anggota` : null}
+					</span>
+					<MembersPanel cls={cls} />
+				</header>
+				<InviteBanner />
+				<div className="flex flex-1">
+					<SyllabusAside {...syllabus} />
+					<div className="min-w-0 flex-1">
+						<SyllabusBar {...syllabus} />
+						<Outlet />
+					</div>
 				</div>
 			</div>
-		</div>
+		</MembersPanelProvider>
 	);
 }
 

@@ -1,10 +1,10 @@
-// Owns: the "Anggota" side panel of a class: its trigger, the invite form, pending invites, the member list with its role, remove, and leave actions, and what each refusal says. Not here: the member and invite rules (src/server/classes.ts) or the class page around it (src/routes/_app/kelas/$classId.tsx).
+// Owns: the "Anggota" side panel of a class: its trigger, whether it is open, the invite form, pending invites, the member list with its role, remove, and leave actions, and what each refusal says. Not here: the member and invite rules (src/server/classes.ts) or the class page around it (src/routes/_app/kelas/$classId.tsx).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { type } from "arktype";
 import { MoreHorizontal, Users, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { createContext, useContext, useId, useMemo, useRef, useState } from "react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -121,10 +121,54 @@ function ago(date: Date) {
 	return rtf.format(Math.round(hours / 24), "day");
 }
 
+type PanelControl = {
+	open: boolean;
+	setOpen: (open: boolean) => void;
+	// A ref, not state: it is read once while the panel opens, and changing it must not rerender.
+	wantInvite: React.RefObject<boolean>;
+	openInvite: () => void;
+};
+const PanelContext = createContext<PanelControl | null>(null);
+
+function usePanel() {
+	const panel = useContext(PanelContext);
+	if (!panel) throw new Error("The members panel needs a MembersPanelProvider above it");
+	return panel;
+}
+
+// Wraps the class page, so a pane below the header can open the panel the header renders.
+export function MembersPanelProvider({ children }: { children: React.ReactNode }) {
+	const [open, setOpen] = useState(false);
+	const wantInvite = useRef(false);
+	const value = useMemo(
+		() => ({
+			open,
+			setOpen: (next: boolean) => {
+				if (!next) wantInvite.current = false;
+				setOpen(next);
+			},
+			wantInvite,
+			openInvite: () => {
+				wantInvite.current = true;
+				setOpen(true);
+			},
+		}),
+		[open],
+	);
+	return <PanelContext value={value}>{children}</PanelContext>;
+}
+
+// Opens the panel with the cursor in the invite field.
+export function useOpenInvite() {
+	return usePanel().openInvite;
+}
+
 // The trigger sits in the class header. The panel's lists load when it opens, not with the page.
 export function MembersPanel({ cls }: { cls: { id: ClassId; myRole: ClassRole } }) {
+	const panel = usePanel();
+	const inviteInput = useRef<HTMLInputElement>(null);
 	return (
-		<Sheet>
+		<Sheet open={panel.open} onOpenChange={panel.setOpen}>
 			<SheetTrigger asChild>
 				<Button variant="ghost" size="sm" className="ml-auto shrink-0">
 					<Users />
@@ -135,6 +179,12 @@ export function MembersPanel({ cls }: { cls: { id: ClassId; myRole: ClassRole } 
 				side="right"
 				showCloseButton={false}
 				aria-describedby={undefined}
+				onOpenAutoFocus={(event) => {
+					// Radix would focus the close button. Opened from "Undang siswa", the field is the point.
+					if (!panel.wantInvite.current || !inviteInput.current) return;
+					event.preventDefault();
+					inviteInput.current.focus();
+				}}
 				className="gap-6 overflow-y-auto p-5 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
 			>
 				<div className="flex items-center justify-between">
@@ -145,14 +195,27 @@ export function MembersPanel({ cls }: { cls: { id: ClassId; myRole: ClassRole } 
 						</Button>
 					</SheetClose>
 				</div>
-				<PanelBody classId={cls.id} isTeacher={cls.myRole === "teacher"} />
+				<PanelBody
+					classId={cls.id}
+					isTeacher={cls.myRole === "teacher"}
+					inviteInput={inviteInput}
+				/>
 			</SheetContent>
 		</Sheet>
 	);
 }
 
 // Mounted only while the panel is open, so messages and the form reset each time it opens.
-function PanelBody({ classId, isTeacher }: { classId: ClassId; isTeacher: boolean }) {
+function PanelBody({
+	classId,
+	isTeacher,
+	inviteInput,
+}: {
+	classId: ClassId;
+	isTeacher: boolean;
+	// Owned by the panel above, which focuses it as the panel opens.
+	inviteInput: React.RefObject<HTMLInputElement | null>;
+}) {
 	const { user } = useRouteContext({ from: "/_app" });
 	const queryClient = useQueryClient();
 	const router = useRouter();
@@ -162,7 +225,6 @@ function PanelBody({ classId, isTeacher }: { classId: ClassId; isTeacher: boolea
 	const [message, setMessage] = useState("");
 	const [confirm, setConfirm] = useState<Confirm | null>(null);
 	const listHeading = useRef<HTMLHeadingElement>(null);
-	const inviteInput = useRef<HTMLInputElement>(null);
 	const focusListAfterClose = useRef(false);
 
 	// Also runs after a refusal, since one usually means someone else changed the class meanwhile.
