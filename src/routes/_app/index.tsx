@@ -50,15 +50,22 @@ function Welcome() {
 				<div className="border-t pt-8 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
 					<h2 className="font-medium">Saya belajar</h2>
 					<p className="pt-1 pb-4 text-sm text-pretty text-muted-foreground">
-						{invited
-							? "Undangan di atas memasukkanmu ke kelas. Nama penggunamu, untuk undangan berikutnya:"
-							: "Berikan nama pengguna ini ke gurumu. Undangannya akan muncul di halaman ini."}
+						{studentText(invited, Boolean(user.username))}
 					</p>
 					{user.username ? <CopyUsername username={user.username} /> : null}
 				</div>
 			</div>
 		</div>
 	);
+}
+
+// Without a username there is nothing to hand a teacher, so that line is dropped instead of
+// pointing at a name the page can't show.
+function studentText(invited: boolean, hasUsername: boolean) {
+	if (!hasUsername) return "Undangan dari gurumu akan muncul di halaman ini.";
+	return invited
+		? "Undangan di atas memasukkanmu ke kelas. Nama penggunamu, untuk undangan berikutnya:"
+		: "Berikan nama pengguna ini ke gurumu. Undangannya akan muncul di halaman ini.";
 }
 
 // The name is required at sign-up, but an old or imported account could still have none.
@@ -83,9 +90,10 @@ function CopyUsername({ username }: { username: string }) {
 				size="sm"
 				variant="ghost"
 				onClick={() => {
-					navigator.clipboard.writeText(username).then(
+					// Over plain http there is no clipboard at all, and even with one the browser can
+					// refuse. The name stays selectable either way.
+					navigator.clipboard?.writeText(username).then(
 						() => setCopied(true),
-						// Copying can be refused (no permission, no secure context). The name is still selectable.
 						() => setCopied(false),
 					);
 				}}

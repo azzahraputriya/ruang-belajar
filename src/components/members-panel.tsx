@@ -126,6 +126,8 @@ type PanelControl = {
 	setOpen: (open: boolean) => void;
 	// A ref, not state: it is read once while the panel opens, and changing it must not rerender.
 	wantInvite: React.RefObject<boolean>;
+	// What to focus again after the panel closes, when it wasn't the header's own trigger. Reading it clears it.
+	takeOpener: () => HTMLElement | null;
 	openInvite: () => void;
 };
 const PanelContext = createContext<PanelControl | null>(null);
@@ -140,6 +142,7 @@ function usePanel() {
 export function MembersPanelProvider({ children }: { children: React.ReactNode }) {
 	const [open, setOpen] = useState(false);
 	const wantInvite = useRef(false);
+	const opener = useRef<HTMLElement | null>(null);
 	const value = useMemo(
 		() => ({
 			open,
@@ -148,8 +151,15 @@ export function MembersPanelProvider({ children }: { children: React.ReactNode }
 				setOpen(next);
 			},
 			wantInvite,
+			takeOpener: () => {
+				const element = opener.current;
+				opener.current = null;
+				return element;
+			},
 			openInvite: () => {
 				wantInvite.current = true;
+				opener.current =
+					document.activeElement instanceof HTMLElement ? document.activeElement : null;
 				setOpen(true);
 			},
 		}),
@@ -184,6 +194,13 @@ export function MembersPanel({ cls }: { cls: { id: ClassId; myRole: ClassRole } 
 					if (!panel.wantInvite.current || !inviteInput.current) return;
 					event.preventDefault();
 					inviteInput.current.focus();
+				}}
+				onCloseAutoFocus={(event) => {
+					// Radix focuses the header's "Anggota" button. Opened from a pane's button, go back there.
+					const back = panel.takeOpener();
+					if (!back?.isConnected) return;
+					event.preventDefault();
+					back.focus();
 				}}
 				className="gap-6 overflow-y-auto p-5 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
 			>
