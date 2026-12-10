@@ -8,9 +8,10 @@ import { formatDayTime } from "#/lib/wib";
 
 const SIZE = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 
-// "640 KB", "1,8 MB".
+// "66 B", "640 KB", "1,8 MB".
 export function formatSize(bytes: number) {
-	if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+	if (bytes < 1024) return `${bytes} B`;
+	if (Math.round(bytes / 1024) < 1024) return `${Math.round(bytes / 1024)} KB`;
 	return `${SIZE.format(bytes / (1024 * 1024))} MB`;
 }
 
@@ -139,7 +140,7 @@ export function GradeResult({
 	return (
 		<section aria-label="Nilai" className={className}>
 			<p className="text-xs text-muted-foreground">
-				Nilai{submission.gradedAt ? ` · ${formatDayTime(submission.gradedAt)}` : null}
+				Nilai{submission.gradedAt ? ` · dinilai ${formatDayTime(submission.gradedAt)}` : null}
 			</p>
 			<p className="mt-1">
 				<span className="text-5xl font-semibold tracking-tight tabular-nums">

@@ -51,6 +51,7 @@ function NewStepPane() {
 			key={`${moduleId}/${kind}`}
 			classId={classId}
 			moduleId={moduleId}
+			moduleTitle={module.title}
 			kind={kind}
 			dueAt={module.dueAt}
 		/>

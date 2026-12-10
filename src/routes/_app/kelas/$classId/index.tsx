@@ -2,9 +2,11 @@
 
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { type } from "arktype";
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
+import { useOpenInvite } from "#/components/members-panel";
 import { PaneMessage } from "#/components/pane-message";
-import { buttonVariants } from "#/components/ui/button";
+import { StepKindLinks } from "#/components/step-kind-links";
+import { Button, buttonVariants } from "#/components/ui/button";
 import { ClassId, type StepId } from "#/db/ids";
 import { resumeStep } from "#/lib/reading-order";
 import { modulesQuery, progressQuery } from "#/server/module-fns";
@@ -33,22 +35,40 @@ export const Route = createFileRoute("/_app/kelas/$classId/")({
 				replace: true,
 			});
 		}
-		return { teacher: !student, hasModules: modules.length > 0 };
+		// The first module with no steps is where a teacher adds one next.
+		const empty = modules.find((m) => m.steps.length === 0) ?? modules[0];
+		return { classId, teacher: !student, emptyModuleId: empty?.id };
 	},
 	component: NoSteps,
 });
 
 function NoSteps() {
-	const { teacher, hasModules } = Route.useLoaderData();
-	const { classId } = Route.useParams();
-	// With modules but no steps, the syllabus's "+ Langkah" is the next move, so no button here.
+	const { classId, teacher, emptyModuleId } = Route.useLoaderData();
+	const openInvite = useOpenInvite();
+
+	if (!teacher) {
+		return <PaneMessage title="Gurumu belum menambahkan langkah di kelas ini." />;
+	}
+	if (!emptyModuleId) {
+		return (
+			<PaneMessage
+				title="Belum ada modul."
+				description="Siswa belum melihat apa pun di kelas ini. Modul adalah bab; di dalamnya kamu menaruh langkah yang dikerjakan siswa."
+			>
+				<div className="flex flex-wrap gap-2">
+					<Link to="/kelas/$classId/modul-baru" params={{ classId }} className={buttonVariants()}>
+						<Plus /> Modul
+					</Link>
+					<Button variant="outline" onClick={openInvite}>
+						<Users /> Undang siswa
+					</Button>
+				</div>
+			</PaneMessage>
+		);
+	}
 	return (
-		<PaneMessage title={hasModules ? "Belum ada langkah." : "Belum ada modul."}>
-			{teacher && !hasModules ? (
-				<Link to="/kelas/$classId/modul-baru" params={{ classId }} className={buttonVariants()}>
-					<Plus /> Modul
-				</Link>
-			) : null}
+		<PaneMessage title="Belum ada langkah." description="Pilih jenis langkah pertama.">
+			<StepKindLinks classId={classId} moduleId={emptyModuleId} />
 		</PaneMessage>
 	);
 }
