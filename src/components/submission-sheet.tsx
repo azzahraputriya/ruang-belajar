@@ -172,8 +172,9 @@ export function SubmissionSheet({ userId, classId, step, dueAt, nextStepId }: Sh
 	const returns = sub?.events.filter((e) => e.action === "return").length ?? 0;
 
 	let footNote = "";
-	if (status === "submitted") footNote = assignment ? "Menunggu dinilai." : "Terkumpul.";
-	else if (editable && saveState === "saving") footNote = "Menyimpan…";
+	if (status === "submitted") {
+		footNote = assignment ? "Menunggu dinilai." : "Terkumpul. Guru akan membacanya.";
+	} else if (editable && saveState === "saving") footNote = "Menyimpan…";
 	else if (status === "draft" && sub && accepts.text) {
 		footNote = `Draf · tersimpan ${formatSaved(sub.updatedAt)}`;
 	} else if (status === "returned" && sub?.returnedAt && sub.updatedAt > sub.returnedAt) {

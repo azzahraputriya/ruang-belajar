@@ -684,7 +684,7 @@ export function QuizEditor(props: QuizEditorProps) {
 						<KeyEditor draft={qDraft} onChange={setQDraft} errors={qErrors} />
 						<div className="grid gap-1.5">
 							<label htmlFor="q-feedback" className="text-xs text-muted-foreground">
-								Umpan balik
+								Umpan balik · tampil setelah lulus
 							</label>
 							<Textarea
 								id="q-feedback"
