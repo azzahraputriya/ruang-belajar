@@ -260,10 +260,36 @@ export async function tutorChat(actor: UserId, questionId: QuestionId, now = new
 	} as const;
 }
 
+// Sends from one student run one after another, so five tabs at 29 replies buy one model call, not
+// five. Kept in memory because the app runs as a single server process (docs/deploy.md); the
+// advisory lock below stays as the backstop if that ever changes.
+const sendsInFlight = new Map<UserId, Promise<unknown>>();
+
+function oneSendAtATime<T>(actor: UserId, run: () => Promise<T>): Promise<T> {
+	const ahead = sendsInFlight.get(actor) ?? Promise.resolve();
+	const mine = ahead.then(run, run);
+	sendsInFlight.set(actor, mine);
+	const forget = () => {
+		if (sendsInFlight.get(actor) === mine) sendsInFlight.delete(actor);
+	};
+	mine.then(forget, forget);
+	return mine;
+}
+
 // One student turn and the tutor's reply. Checks access first, so a non-member learns nothing, not
 // even whether the tutor is configured. Then the cap, so a refused send never calls the model.
 // Nothing is stored unless the model answers: a failed call leaves no half conversation behind.
-export async function sendTutorMessage(
+export function sendTutorMessage(
+	actor: UserId,
+	questionId: QuestionId,
+	text: TutorMessageInput,
+	model: TutorModel | null,
+	now = new Date(),
+) {
+	return oneSendAtATime(actor, () => sendNow(actor, questionId, text, model, now));
+}
+
+async function sendNow(
 	actor: UserId,
 	questionId: QuestionId,
 	text: TutorMessageInput,
@@ -368,7 +394,7 @@ export async function classTutorThreads(actor: UserId, classId: ClassId) {
 		.leftJoin(tutorMessage, eq(tutorMessage.threadId, tutorThread.id))
 		.where(eq(tutorThread.classId, classId))
 		.groupBy(tutorThread.id, user.username, user.name, question.stepId, question.prompt)
-		.orderBy(asc(user.username), desc(max(tutorMessage.createdAt)));
+		.orderBy(asc(user.name), desc(max(tutorMessage.createdAt)));
 	return { ok: true, threads } as const;
 }
 

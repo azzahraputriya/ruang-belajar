@@ -373,6 +373,22 @@ describe("the daily reply cap", () => {
 		expect(calls).toHaveLength(0);
 	});
 
+	it("buys one model call when sends race at the last reply under the cap", async () => {
+		const { siswa, classId, pilihanId } = await tutorReady();
+		await seedReplies(classId, siswa, pilihanId, TUTOR_DAILY_REPLY_CAP - 1, earlierToday);
+		const { model, calls } = fakeModel();
+		// Slow, like the real API, so all three sends are in flight together.
+		const slow: TutorModel = async (input) => {
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			return model(input);
+		};
+		const sent = await Promise.all(
+			[1, 2, 3].map(() => sendTutorMessage(siswa, pilihanId, "Bingung", slow, now)),
+		);
+		expect(calls).toHaveLength(1);
+		expect(sent.filter((r) => r.ok)).toHaveLength(1);
+	});
+
 	it("lets the last reply under the cap through, and counts down", async () => {
 		const { siswa, classId, pilihanId } = await tutorReady();
 		await seedReplies(classId, siswa, pilihanId, TUTOR_DAILY_REPLY_CAP - 1, earlierToday);

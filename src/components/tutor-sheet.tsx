@@ -228,9 +228,9 @@ function TutorBody({
 					{slot === "daily_cap" ? (
 						<>
 							<p className="text-sm">
-								<span className="font-medium text-amber-700">Batas harian tercapai.</span> {cap}{" "}
-								balasan tutor terpakai hari ini. Bisa lanjut besok pukul 00.00 WIB. Hubungi guru
-								tentang soal ini kalau tidak bisa menunggu.
+								<span className="font-medium text-amber-700">Batas harian tercapai.</span>{" "}
+								{cap ? `${cap} balasan tutor terpakai hari ini.` : null} Bisa lanjut besok pukul
+								00.00 WIB. Hubungi guru tentang soal ini kalau tidak bisa menunggu.
 							</p>
 							<Input disabled placeholder="Tutor tidak bisa dibalas hari ini" />
 						</>
@@ -366,7 +366,7 @@ function Turn({ tutor, text, muted }: { tutor: boolean; text: string; muted?: bo
 	);
 }
 
-// Word for word from mocks/tutor/consent-draft.md, which is still a draft awaiting Afief.
+// Draft wording: PLAN.md lists it under open decisions until Afief approves it (UU PDP).
 function Consent() {
 	return (
 		<>
@@ -376,9 +376,10 @@ function Consent() {
 			</p>
 			<ul className="grid gap-1.5 text-sm text-muted-foreground">
 				<li>
-					<span className="font-medium text-foreground">Yang dikirim:</span> teks soal, jawabanmu,
-					sisa percobaan, dan pesanmu. Namamu tidak dikirim. Jika percobaanmu habis, pembahasan soal
-					juga dikirim agar tutor bisa membahasnya bersamamu.
+					<span className="font-medium text-foreground">Yang dikirim:</span> teks soal dan
+					pilihannya, mata pelajaran kelas, jawabanmu, sisa percobaan, dan percakapanmu dengan
+					tutor. Namamu tidak dikirim. Jika percobaanmu habis, pembahasan soal juga dikirim agar
+					tutor bisa membahasnya bersamamu.
 				</li>
 				<li>
 					<span className="font-medium text-foreground">Dikirim ke:</span> Anthropic, perusahaan

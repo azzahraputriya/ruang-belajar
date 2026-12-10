@@ -386,7 +386,7 @@ export function QuizTaker({ userId, classId, stepId, stepTitle, nextStepId }: Qu
 	}
 	// After a pass, the best attempt, which is one that passed. It isn't always the last: a teacher who
 	// lowers the pass score can pass an earlier one.
-	const shown = quiz.passed ? quiz.attempts.reduce((a, b) => (b.score > a.score ? b : a)) : last;
+	const shown = quiz.passed ? quiz.attempts.reduce((a, b) => (b.score >= a.score ? b : a)) : last;
 	return (
 		<QuizResult
 			quiz={quiz}
