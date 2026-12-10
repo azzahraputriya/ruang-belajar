@@ -240,7 +240,7 @@ function ThreadSheet({
 											? ` · terakhir ${formatDayTime(thread.lastMessageAt)}`
 											: ""}
 									</p>
-									<p className="mt-1 text-sm text-pretty">{thread.prompt}</p>
+									<p className="mt-1 text-sm wrap-anywhere text-pretty">{thread.prompt}</p>
 								</div>
 								<Turns userId={userId} threadId={thread.threadId} />
 							</div>
@@ -264,13 +264,16 @@ function Turns({ userId, threadId }: { userId: string; threadId: TutorThreadId }
 	return (
 		<ol className="grid gap-3.5">
 			{messages.data.messages.map((message) => (
-				<li key={message.id} className="grid grid-cols-[4.5rem_1fr] gap-x-3 text-sm">
+				<li
+					key={message.id}
+					className="grid grid-cols-[3rem_1fr] gap-x-3 text-sm sm:grid-cols-[4.5rem_1fr]"
+				>
 					<span
 						className={`pt-px text-xs ${message.role === "tutor" ? "font-medium text-primary" : "text-muted-foreground"}`}
 					>
 						{message.role === "tutor" ? "Tutor" : "Siswa"}
 					</span>
-					<span className="min-w-0 text-pretty">{message.text}</span>
+					<span className="min-w-0 wrap-anywhere text-pretty">{message.text}</span>
 				</li>
 			))}
 		</ol>

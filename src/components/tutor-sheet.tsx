@@ -206,7 +206,7 @@ function TutorBody({
 					{slot === "unavailable" ? (
 						<>
 							<p className="text-sm text-muted-foreground">Tutor belum tersedia.</p>
-							<Input disabled placeholder="Tutor belum tersedia" />
+							<Input disabled placeholder="Tulis pertanyaanmu" />
 						</>
 					) : null}
 					{slot === "daily_cap" ? (
@@ -290,10 +290,16 @@ function Body({
 
 function QuestionRecap({ prompt, answer }: { prompt: string; answer: string }) {
 	return (
-		<div className="grid gap-1 border-b pb-3">
-			<p className="text-sm text-pretty">{prompt}</p>
+		<div className="grid min-w-0 gap-1 border-b pb-3">
+			{/* A teacher may paste a very long question, and a formula or a link in it has nowhere to
+			    break, so the text is told it may break anywhere. */}
+			<p className="text-sm wrap-anywhere text-pretty">{prompt}</p>
 			<p className="text-xs text-muted-foreground">
-				Jawabanmu: <span className="text-destructive">{answer}</span> · salah
+				Jawabanmu:{" "}
+				{/* Every choice of a multiple-choice question, so it is clamped: the row behind the sheet
+				    carries the same answer, and the question above is what the chat is about. */}
+				<span className="line-clamp-3 align-bottom wrap-anywhere text-destructive">{answer}</span> ·
+				salah
 			</p>
 		</div>
 	);
@@ -331,13 +337,15 @@ function Thread({
 
 function Turn({ tutor, text, muted }: { tutor: boolean; text: string; muted?: boolean }) {
 	return (
-		<li className="grid grid-cols-[4.5rem_1fr] gap-x-3 text-sm">
+		<li className="grid grid-cols-[3rem_1fr] gap-x-3 text-sm sm:grid-cols-[4.5rem_1fr]">
 			<span
 				className={`pt-px text-xs ${tutor ? "font-medium text-primary" : "text-muted-foreground"}`}
 			>
 				{tutor ? "Tutor" : "Kamu"}
 			</span>
-			<span className={`min-w-0 text-pretty ${muted ? "text-muted-foreground" : ""}`}>{text}</span>
+			<span className={`min-w-0 wrap-anywhere text-pretty ${muted ? "text-muted-foreground" : ""}`}>
+				{text}
+			</span>
 		</li>
 	);
 }
