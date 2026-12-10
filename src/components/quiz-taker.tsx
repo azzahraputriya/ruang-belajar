@@ -268,7 +268,7 @@ function QuizResult({
 	const note = {
 		passed: <span className="font-medium text-primary">Lulus</span>,
 		retry: `Sisa ${quiz.attemptsLeft} percobaan`,
-		needs_help: `${scores.join(" · ")} · percobaan habis`,
+		needs_help: `Nilai tiap percobaan ${scores.join(" · ")}. Percobaan habis.`,
 	}[outcome];
 	const reveal = new Map(quiz.reveal?.map((r) => [r.questionId, r]));
 
@@ -287,8 +287,10 @@ function QuizResult({
 
 			{outcome === "needs_help" ? (
 				<p className="mt-5 text-sm">
-					<span className="font-medium text-amber-700">Perlu bantuan.</span> Hubungi guru tentang
-					soal yang salah.
+					<span className="font-medium text-amber-700">Perlu bantuan.</span>{" "}
+					{askable
+						? "Tanya tutor tentang soal yang salah, atau hubungi guru."
+						: "Hubungi guru tentang soal yang salah."}
 				</p>
 			) : null}
 
@@ -319,10 +321,10 @@ function QuizResult({
 			</ol>
 
 			<div className="mt-6 flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-				{outcome === "passed" ? (
-					next
-				) : (
+				{outcome === "retry" ? (
 					<p className="mr-auto text-xs text-muted-foreground">Pembahasan muncul setelah lulus.</p>
+				) : (
+					next
 				)}
 				{outcome === "retry" ? (
 					<Button type="button" onClick={onRetry}>

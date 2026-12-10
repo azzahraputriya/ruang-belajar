@@ -132,7 +132,12 @@ function SyllabusTree(props: SyllabusProps) {
 						<span className="flex-1 truncate tracking-wide uppercase">
 							{i + 1}. {m.title}
 						</span>
-						<span className="shrink-0 font-normal">{moduleNote(props, m, now)}</span>
+						<span
+							title={props.teacher ? undefined : "Langkah selesai"}
+							className="shrink-0 font-normal"
+						>
+							{moduleNote(props, m, now)}
+						</span>
 					</>
 				);
 				return (

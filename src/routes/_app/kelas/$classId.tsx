@@ -77,7 +77,7 @@ function ClassPage() {
 				<h1 title={cls.title} className="min-w-0 truncate font-medium">
 					{cls.title}
 				</h1>
-				<span className="shrink-0 text-sm text-muted-foreground">
+				<span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">
 					{ROLE_LABEL[cls.myRole]}
 					{members.ok ? ` · ${members.members.length} anggota` : null}
 				</span>
