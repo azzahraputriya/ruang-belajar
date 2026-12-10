@@ -1,4 +1,4 @@
-// Owns: showing and editing dates in WIB (Asia/Jakarta), whatever the server's or browser's own timezone. Not here: which dates a module has (src/db/content-schema.ts).
+// Owns: showing and editing dates in WIB (Asia/Jakarta), and where a WIB day starts, whatever the server's or browser's own timezone. Not here: which dates a module has (src/db/content-schema.ts).
 
 // WIB has no daylight saving, so a fixed +7h offset is exact for the input helpers.
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -39,4 +39,12 @@ export function toWibInput(date: Date | null) {
 // Reads a datetime-local value as WIB. An empty input means no date.
 export function fromWibInput(value: string) {
 	return value ? new Date(`${value}:00+07:00`) : null;
+}
+
+// Midnight of the WIB day that holds `now`. The AI tutor's daily cap counts from here, so a cap
+// that resets at UTC midnight (07.00 WIB, in the middle of a school day) is never what we measure.
+export function startOfWibDay(now: Date) {
+	const wib = new Date(now.getTime() + WIB_OFFSET_MS);
+	wib.setUTCHours(0, 0, 0, 0);
+	return new Date(wib.getTime() - WIB_OFFSET_MS);
 }

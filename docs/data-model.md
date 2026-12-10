@@ -99,11 +99,11 @@ Quiz questions are auto-graded only: single choice, multiple choice, number, sho
 
 ## Answer keys stay on the server
 
-`QuestionKey` is its own table, in its own schema file (`src/db/question-key-schema.ts`). It is left out of `src/db/schema.ts`, which keeps it off `db.query` but not off `db.select()`. The real guard is the lint rule `ruang/question-key-server-only`, which lets only `src/server/quizzes.ts` (and later the AI tutor) import it. Only grading, the teacher's views, and the reveal below read it.
+`QuestionKey` is its own table, in its own schema file (`src/db/question-key-schema.ts`). It is left out of `src/db/schema.ts`, which keeps it off `db.query` but not off `db.select()`. The real guard is the lint rule `ruang/question-key-server-only`, which lets only `src/server/quizzes.ts` and `src/server/tutor.ts` import it. Only grading, the teacher's views, and the reveal below read it.
 
 - While attempts remain, a student sees only which questions they got right. Never the correct answer, the feedback, or the solution.
 - After they pass, they see the correct answer, feedback, and solution of every question.
-- Running out of attempts reveals nothing. Their status becomes "needs help", and the teacher (or the AI tutor) helps. A teacher can raise `maxAttempts` to let them try again, which stays fair because they never saw the answers.
+- Running out of attempts reveals nothing in the quiz screens. Their status becomes "needs help", and the teacher or the AI tutor helps. With no attempts left the tutor may walk through the official solution, so a teacher who then raises `maxAttempts` should expect that student to have seen it.
 
 ## Status is computed, not stored
 
@@ -167,9 +167,11 @@ The table lives in `src/server/submission-lifecycle.ts`, with two more rows: a s
 
 ## AI tutor
 
-- Off unless the class turns it on (`aiTutorEnabled`) and the student agrees (`aiConsentAt`).
-- The student's name is never sent to the model. Only the question, their answer, attempts left, and the key.
-- Every message stores its token counts. This gives a record for UU PDP, lets the teacher read the chats, and powers a daily cap per student.
+- Off unless the class turns it on (`aiTutorEnabled`) and the student agrees (`aiConsentAt`). A student may chat about a question only while it was wrong in their latest attempt of that quiz.
+- The student's name is never sent to the model. The one data block holds the question, its choices, their latest answer, attempts left, and the class subject. The key, the feedback, and the solution are added only when attempts left is 0.
+- The model is Claude Haiku 5.5, called through the Anthropic SDK behind one interface (`TutorModel` in `src/server/tutor.ts`), so tests inject a fake and never reach the network. With no `ANTHROPIC_API_KEY` the tutor reports itself unavailable and the rest of the LMS works as before.
+- `TutorThread` is created on the student's first message, one per student per question. Both turns of an exchange are stored in one transaction, after the model answers: a failed call leaves nothing behind.
+- Every message stores its token counts. This gives a record for UU PDP, lets the teacher read the chats, and powers the daily cap: 30 tutor replies per student per day, counted from midnight in WIB.
 
 ## Files
 

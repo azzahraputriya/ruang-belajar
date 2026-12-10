@@ -1,7 +1,7 @@
 // Owns: tests for the WIB date helpers. Not here: the screens that use them.
 
 import { describe, expect, it } from "vitest";
-import { formatDay, fromWibInput, toWibInput } from "#/lib/wib";
+import { formatDay, fromWibInput, startOfWibDay, toWibInput } from "#/lib/wib";
 
 describe("WIB dates", () => {
 	it("shows the WIB day, even when UTC is still on the day before", () => {
@@ -23,5 +23,17 @@ describe("WIB dates", () => {
 	it("treats an empty input as no date", () => {
 		expect(fromWibInput("")).toBeNull();
 		expect(toWibInput(null)).toBe("");
+	});
+	it("starts a WIB day at 17:00 UTC the day before", () => {
+		// 00:30 WIB on 11 Dec is still 11 Dec in WIB, even though UTC says 10 Dec.
+		expect(startOfWibDay(new Date("2026-12-10T17:30:00Z")).toISOString()).toBe(
+			"2026-12-10T17:00:00.000Z",
+		);
+		expect(startOfWibDay(new Date("2026-12-11T16:59:00Z")).toISOString()).toBe(
+			"2026-12-10T17:00:00.000Z",
+		);
+		expect(startOfWibDay(new Date("2026-12-11T17:00:00Z")).toISOString()).toBe(
+			"2026-12-11T17:00:00.000Z",
+		);
 	});
 });

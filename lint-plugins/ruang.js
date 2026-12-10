@@ -26,8 +26,9 @@ const fileHeader = defineRule({
 
 // The module that defines the question_key table, however it is imported (`#/db/...` or `./...`).
 const KEY_SCHEMA = /(^|\/)question-key-schema(\.ts)?$/;
-// The only files that may import it: quiz grading and the teacher's quiz editor, and later the AI
-// tutor. Anchored to src/server/, so tests, `*-fns.ts`, routes, components, and lib never match.
+// The only two files that may import it: quiz grading with the teacher's quiz editor, and the AI
+// tutor, which reads a key only once the student has no attempts left.
+// Anchored to src/server/, so tests, `*-fns.ts`, routes, components, and lib never match.
 const KEY_READERS = /(^|\/)src\/server\/(quizzes|tutor)\.ts$/;
 
 // Answer keys must never reach a student early. Every key read sits in one module that applies the
@@ -39,7 +40,7 @@ const questionKeyServerOnly = defineRule({
 		type: "problem",
 		messages: {
 			forbidden:
-				"Only src/server/quizzes.ts (and the AI tutor) may import the question_key schema, so every key read goes through the rule for when a student may see solutions. Call a function in src/server/quizzes.ts that returns only what this caller may see.",
+				"Only src/server/quizzes.ts and src/server/tutor.ts may import the question_key schema, so every key read goes through the rule for when a student may see solutions. Call a function in one of them that returns only what this caller may see.",
 		},
 	},
 	create(context) {
