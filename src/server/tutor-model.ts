@@ -14,7 +14,9 @@ const MAX_TOKENS = 400;
 export function claudeTutor(): TutorModel | null {
 	const apiKey = env.ANTHROPIC_API_KEY;
 	if (!apiKey) return null;
-	const client = new Anthropic({ apiKey });
+	// The SDK waits 10 minutes and retries twice by default, which would leave a chat spinning.
+	// A tutor reply is short, so 30 seconds and one retry is plenty.
+	const client = new Anthropic({ apiKey, timeout: 30_000, maxRetries: 1 });
 	return async ({ system, data, history }) => {
 		const message = await client.messages.create({
 			model: MODEL,

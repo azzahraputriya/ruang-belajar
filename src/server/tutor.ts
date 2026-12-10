@@ -10,7 +10,7 @@ import { questionKey } from "#/db/question-key-schema";
 import { type QuestionKind, question, quizAttempt } from "#/db/quiz-schema";
 import { type TutorRole, tutorMessage, tutorThread } from "#/db/tutor-schema";
 import { startOfWibDay } from "#/lib/wib";
-import { type Conn, NOT_FOUND, OK, type Tx, fail } from "#/server/class-access";
+import { type Conn, NOT_FOUND, OK, type Tx, fail, roleIn } from "#/server/class-access";
 import { contentOf, stepFor } from "#/server/modules";
 import { type Choice, QUESTION_KINDS, StoredAnswers, parseChoices } from "#/server/question-kinds";
 import { quizProgress } from "#/server/step-kinds";
@@ -183,7 +183,8 @@ async function tutorQuestionFor(conn: Conn, actor: UserId, questionId: QuestionI
 			answer: StoredAnswers.assert(latest.answers)[questionId],
 			attemptsLeft,
 			// Only now, with no attempts left, is the key read. A later attempt is only possible if
-			// the teacher raises maxAttempts, which they do knowing the solution was walked through.
+			// the teacher raises maxAttempts, and they should expect this student to have seen the
+			// solution (docs/data-model.md).
 			reveal: attemptsLeft === 0 ? await revealOf(conn, questionId) : null,
 		},
 	} as const;
@@ -361,8 +362,10 @@ export async function classTutorThreads(actor: UserId, classId: ClassId) {
 	return { ok: true, threads } as const;
 }
 
-// One chat's messages: the student who owns it, or any teacher of its class. Anyone else, and a
-// student asking for someone else's chat, gets the same not-found as a chat that doesn't exist.
+// One chat's messages: the student who owns it, or any teacher of its class. Anyone else, a student
+// asking for someone else's chat, and a student who was removed from the class, all get the same
+// not-found as a chat that doesn't exist. Membership is checked first, like every other class read:
+// a thread outlives a removed member, so holding an old id must not be enough.
 export async function tutorThreadMessages(actor: UserId, threadId: TutorThreadId) {
 	const [thread] = await db
 		.select({
@@ -373,13 +376,9 @@ export async function tutorThreadMessages(actor: UserId, threadId: TutorThreadId
 		.from(tutorThread)
 		.where(eq(tutorThread.id, threadId));
 	if (!thread) return NOT_FOUND;
-	if (thread.studentId !== actor) {
-		const [member] = await db
-			.select({ role: classMember.role })
-			.from(classMember)
-			.where(and(eq(classMember.classId, thread.classId), eq(classMember.userId, actor)));
-		if (member?.role !== "teacher") return NOT_FOUND;
-	}
+	const role = await roleIn(db, thread.classId, actor);
+	if (!role) return NOT_FOUND;
+	if (role !== "teacher" && thread.studentId !== actor) return NOT_FOUND;
 	return {
 		ok: true,
 		questionId: thread.questionId,

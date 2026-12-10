@@ -6,7 +6,7 @@ import { classMember } from "#/db/class-schema";
 import { db } from "#/db/client";
 import type { ClassId, QuestionId, StepId, UserId } from "#/db/ids";
 import { tutorMessage, tutorThread } from "#/db/tutor-schema";
-import { acceptInvite } from "#/server/classes";
+import { acceptInvite, removeMember } from "#/server/classes";
 import { ModuleInput, StepInput, createModule, createStep } from "#/server/modules";
 import { QuestionInput, createQuestion, submitAttempt } from "#/server/quizzes";
 import {
@@ -406,6 +406,16 @@ describe("reading chats", () => {
 		expect(await classTutorThreads(siswa, classId)).toMatchObject({ reason: "forbidden" });
 		expect(await classTutorThreads(orang, classId)).toMatchObject({ reason: "not_found" });
 		expect(await tutorThreadMessages(siswa, sent.threadId)).toMatchObject({ ok: true });
+	});
+
+	it("closes a chat to a student who was removed from the class", async () => {
+		const { guru, siswa, classId, pilihanId } = await tutorReady();
+		const { model } = fakeModel();
+		const sent = await sendOk(siswa, pilihanId, model);
+		expect(await removeMember(guru, classId, siswa)).toMatchObject({ ok: true });
+		// The thread outlives the membership, so holding its id must not be enough.
+		expect(await tutorThreadMessages(siswa, sent.threadId)).toMatchObject({ reason: "not_found" });
+		expect(await tutorThreadMessages(guru, sent.threadId)).toMatchObject({ ok: true });
 	});
 
 	it("still shows a stored chat after the tutor is turned off", async () => {
