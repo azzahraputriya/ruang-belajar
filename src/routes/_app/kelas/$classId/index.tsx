@@ -50,7 +50,7 @@ function NoSteps() {
 		return (
 			<PaneMessage
 				title="Kelas ini masih kosong."
-				description="Gurumu belum menambahkan materi yang bisa kamu buka. Coba lagi nanti."
+				description="Gurumu belum menambahkan langkah yang bisa kamu buka. Coba lagi nanti."
 			/>
 		);
 	}
