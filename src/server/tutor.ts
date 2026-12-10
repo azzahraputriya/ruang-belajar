@@ -80,6 +80,16 @@ function describeKey(
 	return describeAnswer(kind, choices, key);
 }
 
+// Only the latest turns go to the model, so a long chat doesn't multiply the cost of every reply.
+// The tutor guides one step at a time, so older turns matter little. The window starts on a
+// student turn, because the API wants the first message to come from the user.
+export const TUTOR_HISTORY_TURNS = 12;
+
+function recentTurns(history: readonly TutorTurn[]) {
+	const recent = history.slice(-TUTOR_HISTORY_TURNS);
+	return recent[0]?.role === "tutor" ? recent.slice(1) : recent;
+}
+
 // The one data block, built fresh for every send. The reveal is dropped whenever attempts remain,
 // whatever the caller passed, so an eligibility bug can't leak a key through here.
 export function buildTutorInput(facts: TutorFacts, history: readonly TutorTurn[]): TutorInput {
@@ -110,7 +120,7 @@ export function buildTutorInput(facts: TutorFacts, history: readonly TutorTurn[]
 			reveal.solution,
 		);
 	}
-	return { system: TUTOR_SYSTEM_PROMPT, data: lines.join("\n"), history: [...history] };
+	return { system: TUTOR_SYSTEM_PROMPT, data: lines.join("\n"), history: recentTurns(history) };
 }
 
 // Whether each question was right, as graded at submit time. Attempts from before that column hold {}.

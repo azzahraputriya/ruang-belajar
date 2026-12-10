@@ -13,6 +13,8 @@ import {
 	type TutorInput,
 	type TutorModel,
 	TUTOR_DAILY_REPLY_CAP,
+	TUTOR_HISTORY_TURNS,
+	buildTutorInput,
 	classTutorThreads,
 	sendTutorMessage,
 	setTutorConsent,
@@ -272,6 +274,28 @@ describe("what the model is told", () => {
 			{ role: "tutor", text: "Satu langkah dulu." },
 			{ role: "student", text: "Pertanyaan kedua" },
 		]);
+	});
+
+	it("sends only the latest turns of a long chat, starting with the student", () => {
+		const turns = Array.from({ length: 41 }, (_, i) => ({
+			role: i % 2 === 0 ? ("student" as const) : ("tutor" as const),
+			text: `giliran ${i}`,
+		}));
+		const { history } = buildTutorInput(
+			{
+				kind: "short_text",
+				choices: null,
+				answer: "x",
+				attemptsLeft: 1,
+				subject: "Fisika",
+				prompt: "Soal",
+				reveal: null,
+			},
+			turns,
+		);
+		expect(history.length).toBeLessThanOrEqual(TUTOR_HISTORY_TURNS);
+		expect(history[0]?.role).toBe("student");
+		expect(history.at(-1)?.text).toBe("giliran 40");
 	});
 });
 
