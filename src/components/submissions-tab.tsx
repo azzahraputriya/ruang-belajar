@@ -69,7 +69,7 @@ export function SubmissionsTab({
 					{scored
 						? `${waitingOn(students, scored)} perlu dinilai`
 						: `${students.filter((s) => s.submission?.status === "submitted").length} terkumpul`}{" "}
-					· {late} terlambat · {students.filter(notIn).length} belum
+					· {late} terlambat · {students.filter(notIn).length} belum mengumpulkan
 				</p>
 				<ol>
 					{students.map((st) => {
