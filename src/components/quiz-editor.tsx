@@ -1,4 +1,4 @@
-// Owns: the teacher's quiz editor in the step pane: the top rows (Tulis and Pratinjau with the step's own move, delete, and Simpan, then title and settings), the question list with each key, and the editor for one question, plus saving, moving, and deleting questions. Not here: saving, moving, or deleting the step (src/components/step-form.tsx), the student's screens it previews (src/components/quiz-taker.tsx), or quiz rules (src/server/quizzes.ts).
+// Owns: the teacher's quiz editor in the step pane: the top rows (Tulis, Pratinjau and Tutor with the step's own move, delete, and Simpan, then title and settings), the question list with each key, and the editor for one question, plus saving, moving, and deleting questions. Not here: saving, moving, or deleting the step (src/components/step-form.tsx), the student's screens it previews (src/components/quiz-taker.tsx), the Tutor tab's own contents (src/components/tutor-tab.tsx), or quiz rules (src/server/quizzes.ts).
 
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
@@ -26,6 +26,7 @@ import {
 	checkStepContent,
 } from "#/components/step-kinds-ui";
 import { StepArticle } from "#/components/step-reader";
+import { TutorTab } from "#/components/tutor-tab";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Input } from "#/components/ui/input";
@@ -39,7 +40,7 @@ import {
 } from "#/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
-import type { QuestionId, StepId } from "#/db/ids";
+import type { ClassId, QuestionId, StepId } from "#/db/ids";
 import type { QuestionKind } from "#/db/quiz-schema";
 import { formatDecimal, parseDecimal } from "#/lib/decimal";
 import { refusalMessage } from "#/lib/refused";
@@ -369,8 +370,13 @@ function focusFirst(form: HTMLFormElement, errors: FieldErrors) {
 	return true;
 }
 
+type EditorTab = "tulis" | "pratinjau" | "tutor";
+const isEditorTab = (value: string): value is EditorTab =>
+	value === "tulis" || value === "pratinjau" || value === "tutor";
+
 type QuizEditorProps = {
 	userId: string;
+	classId: ClassId;
 	stepId: StepId;
 	initial: StepDraft;
 	// For Pratinjau's "tenggat" line.
@@ -384,7 +390,7 @@ type QuizEditorProps = {
 // Render with key={stepId}. The step (title and settings) and the open question save separately,
 // each with its own button, and the page asks before either's unsaved edits are lost.
 export function QuizEditor(props: QuizEditorProps) {
-	const { userId, stepId, initial, dueAt, onSave } = props;
+	const { userId, classId, stepId, initial, dueAt, onSave } = props;
 	const queryClient = useQueryClient();
 	const quizKey = teacherQuizQuery(userId, stepId).queryKey;
 	const { data: questions } = useSuspenseQuery(teacherQuizQuery(userId, stepId));
@@ -393,7 +399,7 @@ export function QuizEditor(props: QuizEditorProps) {
 	const [draft, setDraft] = useState(initial);
 	const [saved, setSaved] = useState(initial);
 	const [stepErrors, setStepErrors] = useState<FieldErrors>({});
-	const [preview, setPreview] = useState(false);
+	const [tab, setTab] = useState<EditorTab>("tulis");
 	const stepDirty = comparableStep(draft) !== comparableStep(saved);
 	const saveStep = useMutation({ mutationFn: onSave, onSuccess: (_, value) => setSaved(value) });
 
@@ -512,8 +518,8 @@ export function QuizEditor(props: QuizEditorProps) {
 				}}
 			/>
 			<Tabs
-				value={preview ? "pratinjau" : "tulis"}
-				onValueChange={(value) => setPreview(value === "pratinjau")}
+				value={tab}
+				onValueChange={(value) => setTab(isEditorTab(value) ? value : "tulis")}
 				className="gap-0"
 			>
 				<form method="post" noValidate onSubmit={onSubmitStep} className="px-4 pt-6 md:px-8">
@@ -527,6 +533,7 @@ export function QuizEditor(props: QuizEditorProps) {
 							<TabsList>
 								<TabsTrigger value="tulis">Tulis</TabsTrigger>
 								<TabsTrigger value="pratinjau">Pratinjau</TabsTrigger>
+								<TabsTrigger value="tutor">Tutor</TabsTrigger>
 							</TabsList>
 						}
 					/>
@@ -555,6 +562,16 @@ export function QuizEditor(props: QuizEditorProps) {
 						{Object.values(stepErrors)[0]}
 					</p>
 				</form>
+
+				{/* Kept mounted while hidden, so the open chat survives a look at Tulis. */}
+				<TabsContent value="tutor" forceMount className="data-[state=inactive]:hidden">
+					<TutorTab
+						userId={userId}
+						classId={classId}
+						stepId={stepId}
+						questionIds={questions.map((q) => q.id)}
+					/>
+				</TabsContent>
 
 				<TabsContent value="pratinjau">
 					<StepArticle kind="quiz" title={draft.title.trim() || "Tanpa judul"} dueAt={dueAt}>

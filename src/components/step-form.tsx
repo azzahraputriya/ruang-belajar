@@ -277,6 +277,7 @@ export function StepEditor({ userId, classId, step, module }: StepEditorProps) {
 		return (
 			<QuizEditor
 				userId={userId}
+				classId={classId}
 				stepId={step.id}
 				initial={{ title: step.title, content: step.content }}
 				dueAt={module.dueAt}
