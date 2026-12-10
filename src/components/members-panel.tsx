@@ -484,8 +484,11 @@ function InviteForm({
 
 	const send = useMutation({
 		mutationFn: (name: string) => orThrow(inviteFn({ data: { classId, username: name, role } })),
-		onSuccess: () => setUsername(""),
-		// A reply about a name the teacher has already typed over would read as being about the new one.
+		// A reply about a name the teacher has already typed over would read as being about the new one,
+		// and clearing the field would throw away what they typed since.
+		onSuccess: (_, name) => {
+			if (name === typedName(username)) setUsername("");
+		},
 		onError: (error, name) => {
 			if (name === typedName(username)) setMessage(messageFor(error));
 		},
