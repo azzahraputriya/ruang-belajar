@@ -7,3 +7,4 @@ export * from "./content-schema";
 export * from "./discussion-schema";
 export * from "./quiz-schema";
 export * from "./submission-schema";
+export * from "./tutor-schema";
