@@ -3,7 +3,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { PaneMessage } from "#/components/pane-message";
-import { SubmissionPane, lastSubmit } from "#/components/submission-pane";
+import { SavedNote, SubmissionPane, lastSubmit, useSavedNote } from "#/components/submission-pane";
 import { Late } from "#/components/submission-parts";
 import type { ClassId } from "#/db/ids";
 import { formatDay, formatDayTime } from "#/lib/wib";
@@ -32,6 +32,7 @@ export function GradingQueue({
 	const groups = data.steps.filter((s) => s.waiting.length > 0);
 	const all = groups.flatMap((step) => step.waiting.map((item) => ({ step, item })));
 	const navigate = useNavigate();
+	const note = useSavedNote();
 	const index = all.findIndex((x) => x.item.submission.id === selected);
 	const open = all[index] ?? all[0];
 	// Graded or returned work leaves the queue, so the one after it opens next (or the one before, at
@@ -47,7 +48,13 @@ export function GradingQueue({
 		});
 	};
 
-	if (!open) return <PaneMessage title="Tidak ada yang perlu dinilai." />;
+	if (!open) {
+		return (
+			<PaneMessage title="Tidak ada yang perlu dinilai.">
+				<SavedNote>{note.saved}</SavedNote>
+			</PaneMessage>
+		);
+	}
 
 	return (
 		<div className="grid min-h-full md:grid-cols-[17rem_minmax(0,1fr)]">
@@ -94,18 +101,23 @@ export function GradingQueue({
 					</section>
 				))}
 			</nav>
-			<SubmissionPane
-				key={open.item.submission.id}
-				target={{
-					stepTitle: open.step.title,
-					dueAt: open.step.dueAt,
-					rubric: open.step.rubric,
-					scored: true,
-					name: open.item.name,
-					submission: open.item.submission,
-				}}
-				onDone={openNext}
-			/>
+			<div className="grid content-start">
+				{/* The pane jumps to the next piece of work, so the note names whose grade was saved. */}
+				<SavedNote className="px-4 pt-5 md:px-8">{note.saved}</SavedNote>
+				<SubmissionPane
+					key={open.item.submission.id}
+					target={{
+						stepTitle: open.step.title,
+						dueAt: open.step.dueAt,
+						rubric: open.step.rubric,
+						scored: true,
+						name: open.item.name,
+						submission: open.item.submission,
+					}}
+					onDone={openNext}
+					onSaved={(message) => note.show(`${open.item.name} · ${message}`)}
+				/>
+			</div>
 		</div>
 	);
 }
