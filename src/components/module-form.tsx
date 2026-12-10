@@ -134,7 +134,7 @@ function ModuleForm({ heading, initial, onSave, actions, actionError }: ModuleFo
 	);
 }
 
-// Saving creates the module and opens its pane, where steps get added from the syllabus.
+// Saving creates the module and opens its pane, which offers the step kinds while it has no steps.
 export function NewModule({ classId }: { classId: ClassId }) {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
