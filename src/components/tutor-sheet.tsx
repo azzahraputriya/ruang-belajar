@@ -37,6 +37,12 @@ import {
 	tutorStatusQuery,
 } from "#/server/tutor-fns";
 
+// A multiple-choice answer may name ten choices of 2,000 characters each, which would bury the chat,
+// so the recap shortens it. The row behind the sheet still carries the whole answer.
+const ANSWER_MAX = 160;
+const short = (answer: string) =>
+	answer.length > ANSWER_MAX ? `${answer.slice(0, ANSWER_MAX).trimEnd()}…` : answer;
+
 // Longest message the server takes (TutorMessageInput in src/server/tutor.ts).
 const MAX_CHARS = 2000;
 
@@ -75,7 +81,12 @@ export function TutorEntry(props: EntryProps) {
 	return (
 		<Sheet>
 			<SheetTrigger asChild>
-				<Button type="button" variant="ghost" size="xs" className="-ml-2 mt-0.5 text-primary">
+				<Button
+					type="button"
+					variant="ghost"
+					size="xs"
+					className="-ml-2 mt-0.5 justify-self-start text-primary"
+				>
 					<MessageCircle /> Tanya tutor
 				</Button>
 			</SheetTrigger>
@@ -120,12 +131,17 @@ function TutorBody({
 			setText("");
 		},
 		// The send stored nothing, so the message goes back in the box for another try.
-		onError: (_error, value) => setText(value),
+		onError: (_error, value) => {
+			setSending(null);
+			setText(value);
+		},
 		// Also after a refusal: "daily_cap" or "tutor_off" means this chat is out of date, and the
 		// refetch is what moves the composer to the state that says so.
-		onSettled: () => {
+		// The pending turn is cleared only once the stored turns have arrived, or it would blink out
+		// and back in for the length of one refetch.
+		onSettled: async () => {
+			await refresh();
 			setSending(null);
-			return refresh();
 		},
 	});
 
@@ -294,12 +310,12 @@ function QuestionRecap({ prompt, answer }: { prompt: string; answer: string }) {
 			{/* A teacher may paste a very long question, and a formula or a link in it has nowhere to
 			    break, so the text is told it may break anywhere. */}
 			<p className="text-sm wrap-anywhere text-pretty">{prompt}</p>
-			<p className="text-xs text-muted-foreground">
+			<p className="text-xs wrap-anywhere text-muted-foreground">
 				Jawabanmu:{" "}
-				{/* Every choice of a multiple-choice question, so it is clamped: the row behind the sheet
-				    carries the same answer, and the question above is what the chat is about. */}
-				<span className="line-clamp-3 align-bottom wrap-anywhere text-destructive">{answer}</span> ·
-				salah
+				<span className="text-destructive" title={answer.length > ANSWER_MAX ? answer : undefined}>
+					{short(answer)}
+				</span>{" "}
+				· salah
 			</p>
 		</div>
 	);
@@ -350,7 +366,7 @@ function Turn({ tutor, text, muted }: { tutor: boolean; text: string; muted?: bo
 	);
 }
 
-// Word for word from mocks/tutor/consent-draft.md, which Afief approved.
+// Word for word from mocks/tutor/consent-draft.md, which is still a draft awaiting Afief.
 function Consent() {
 	return (
 		<>
