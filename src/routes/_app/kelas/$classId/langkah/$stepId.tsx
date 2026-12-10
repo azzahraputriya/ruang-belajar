@@ -1,4 +1,4 @@
-// Owns: the step pane at /kelas/$classId/langkah/$stepId, which is the reader for students and the editor for teachers, its "which tutor chat is open" search param, and its not-found message. Not here: the reader (src/components/step-reader.tsx) or the editor (src/components/step-form.tsx).
+// Owns: the step pane at /kelas/$classId/langkah/$stepId, which is the reader for students and the editor for teachers, and its not-found message. Not here: the reader (src/components/step-reader.tsx) or the editor (src/components/step-form.tsx).
 
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
@@ -17,9 +17,6 @@ import { tutorStatusQuery } from "#/server/tutor-fns";
 const classRoute = getRouteApi("/_app/kelas/$classId");
 
 export const Route = createFileRoute("/_app/kelas/$classId/langkah/$stepId")({
-	// Only picks which tutor chat the teacher has open. Anything that isn't a known thread opens none,
-	// so the value is never refused: the router would show an error screen for a failed check.
-	validateSearch: type({ "chat?": "unknown" }),
 	// A step from another of your classes is not found here too, so the syllabus beside it always matches.
 	loader: async ({ params, parentMatchPromise, context: { queryClient, user } }) => {
 		const classId = ClassId(params.classId);

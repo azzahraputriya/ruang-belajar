@@ -75,17 +75,11 @@ export function TutorEntry(props: EntryProps) {
 	return (
 		<Sheet>
 			<SheetTrigger asChild>
-				<span className="-ml-2 pt-0.5">
-					<Button type="button" variant="ghost" size="xs" className="text-primary">
-						<MessageCircle /> Tanya tutor
-					</Button>
-				</span>
+				<Button type="button" variant="ghost" size="xs" className="-ml-2 mt-0.5 text-primary">
+					<MessageCircle /> Tanya tutor
+				</Button>
 			</SheetTrigger>
-			<SheetContent
-				side="right"
-				className="data-[side=right]:w-full data-[side=right]:sm:max-w-md"
-				aria-describedby={undefined}
-			>
+			<SheetContent side="right" className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
 				<SheetHeader className="border-b">
 					<SheetTitle>Tutor AI</SheetTitle>
 					<SheetDescription>
@@ -121,14 +115,18 @@ function TutorBody({
 	const send = useMutation({
 		mutationFn: async (value: string) =>
 			orThrow(await sendTutorMessageFn({ data: { questionId, text: value } })),
-		onMutate: (value: string) => setSending(value),
-		onSuccess: async () => {
+		onMutate: (value: string) => {
+			setSending(value);
 			setText("");
-			await refresh();
 		},
 		// The send stored nothing, so the message goes back in the box for another try.
 		onError: (_error, value) => setText(value),
-		onSettled: () => setSending(null),
+		// Also after a refusal: "daily_cap" or "tutor_off" means this chat is out of date, and the
+		// refetch is what moves the composer to the state that says so.
+		onSettled: () => {
+			setSending(null);
+			return refresh();
+		},
 	});
 
 	const withdraw = useMutation({
@@ -192,7 +190,7 @@ function TutorBody({
 	}
 
 	const { messages, attemptsLeft, repliesLeft } = chat.data;
-	const cap = status.data?.dailyCap ?? repliesLeft;
+	const cap = status.data?.dailyCap;
 	const trimmed = text.trim();
 	// One slot below the thread, so "can't send" is always said in the same place and only once.
 	// Unknown status is treated as available: the chat loaded, so the tutor is on for this class.
@@ -251,14 +249,18 @@ function TutorBody({
 					<p role="alert" className="text-sm text-destructive empty:hidden">
 						{refusalMessage(send.error, SEND_REFUSED, "Tutor tidak menjawab. Coba kirim lagi.")}
 					</p>
-					<WithdrawConsent onConfirm={() => withdraw.mutate()} pending={withdraw.isPending} />
+					<WithdrawConsent
+						onConfirm={() => withdraw.mutate()}
+						pending={withdraw.isPending}
+						error={withdraw.isError ? "Tidak bisa berhenti sekarang. Coba lagi." : ""}
+					/>
 				</>
 			}
 		>
 			{recap}
 			<p className="text-xs text-muted-foreground">
-				Soal {number} · {attemptLabel}, sisa {attemptsLeft} · balasan tutor hari ini{" "}
-				{cap - repliesLeft}/{cap} ·{" "}
+				Soal {number} · {attemptLabel}, sisa {attemptsLeft} ·{" "}
+				{cap === undefined ? "" : `balasan tutor hari ini ${cap - repliesLeft}/${cap} · `}
 				{attemptsLeft > 0 ? "tutor tidak memberi jawaban" : "tutor boleh membahas jawabannya"}
 			</p>
 
@@ -396,7 +398,15 @@ function ConsentActions({
 	);
 }
 
-function WithdrawConsent({ onConfirm, pending }: { onConfirm: () => void; pending: boolean }) {
+function WithdrawConsent({
+	onConfirm,
+	pending,
+	error,
+}: {
+	onConfirm: () => void;
+	pending: boolean;
+	error: string;
+}) {
 	return (
 		<AlertDialog>
 			<AlertDialogTrigger asChild>
@@ -410,6 +420,9 @@ function WithdrawConsent({ onConfirm, pending }: { onConfirm: () => void; pendin
 					Berhenti pakai tutor
 				</Button>
 			</AlertDialogTrigger>
+			<p role="alert" className="text-sm text-destructive empty:hidden">
+				{error}
+			</p>
 			<AlertDialogContent>
 				<AlertDialogHeader>
 					<AlertDialogTitle>Berhenti pakai tutor AI?</AlertDialogTitle>

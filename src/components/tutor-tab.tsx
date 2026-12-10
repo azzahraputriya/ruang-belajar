@@ -1,7 +1,8 @@
 // Owns: the teacher's Tutor tab in the quiz editor: the class switch and what it means, and the list of students' stored tutor chats with the one they opened, read only. Not here: the student's own chat (src/components/tutor-sheet.tsx), the editor around this tab (src/components/quiz-editor.tsx), or tutor rules (src/server/tutor.ts).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, getRouteApi } from "@tanstack/react-router";
+import { getRouteApi } from "@tanstack/react-router";
+import { useState } from "react";
 import {
 	Sheet,
 	SheetContent,
@@ -23,7 +24,6 @@ import {
 	tutorThreadMessagesQuery,
 } from "#/server/tutor-fns";
 
-const stepRoute = getRouteApi("/_app/kelas/$classId/langkah/$stepId");
 const classRoute = getRouteApi("/_app/kelas/$classId");
 
 const PANEL = "data-[side=right]:w-full data-[side=right]:sm:max-w-md";
@@ -45,7 +45,9 @@ const threadsHere = (threads: readonly ClassTutorThread[] | undefined, stepId: S
 export function TutorTab({ userId, classId, stepId, stepTitle, questionIds }: TabProps) {
 	const status = useQuery(tutorStatusQuery(userId, classId));
 	const threads = useQuery(classTutorThreadsQuery(userId, classId, true));
-	const { chat } = stepRoute.useSearch();
+	// Which chat is open lives here, not in the URL: the quiz editor blocks every navigation while it
+	// has unsaved edits, so a link would raise "discard your changes?" for a read-only sheet.
+	const [chat, setChat] = useState<TutorThreadId | null>(null);
 	const here = threadsHere(threads.data, stepId);
 	const students = new Set(here.map((thread) => thread.studentId)).size;
 	const numberOf = (questionId: QuestionId) => questionIds.indexOf(questionId) + 1;
@@ -74,12 +76,11 @@ export function TutorTab({ userId, classId, stepId, stepTitle, questionIds }: Ta
 						const active = thread.threadId === open?.threadId;
 						return (
 							<li key={thread.threadId}>
-								<Link
-									to="/kelas/$classId/langkah/$stepId"
-									params={{ classId, stepId }}
-									search={{ chat: thread.threadId }}
+								<button
+									type="button"
+									onClick={() => setChat(thread.threadId)}
 									aria-current={active ? "page" : undefined}
-									className={`flex items-baseline gap-3 border-b px-2 py-2 text-sm hover:bg-muted ${active ? "bg-primary/10 font-medium hover:bg-primary/10" : ""}`}
+									className={`flex w-full items-baseline gap-3 border-b px-2 py-2 text-left text-sm hover:bg-muted ${active ? "bg-primary/10 font-medium hover:bg-primary/10" : ""}`}
 								>
 									<span className="min-w-0 flex-1 truncate">{thread.name}</span>
 									<span className="shrink-0 text-xs text-muted-foreground">
@@ -91,7 +92,7 @@ export function TutorTab({ userId, classId, stepId, stepTitle, questionIds }: Ta
 									<span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
 										{thread.lastMessageAt ? formatDayTime(thread.lastMessageAt) : null}
 									</span>
-								</Link>
+								</button>
 							</li>
 						);
 					})}
@@ -99,17 +100,17 @@ export function TutorTab({ userId, classId, stepId, stepTitle, questionIds }: Ta
 			) : null}
 
 			<p className="mt-2 text-xs text-muted-foreground">
-				{status.data?.enabled ? "Tutor aktif untuk kelas ini" : "Tutor mati untuk kelas ini"}
-				{status.data ? ` · batas ${status.data.dailyCap} balasan per siswa per hari.` : "."}
+				{status.data
+					? `${status.data.enabled ? "Tutor aktif untuk kelas ini" : "Tutor mati untuk kelas ini"} · batas ${status.data.dailyCap} balasan per siswa per hari.`
+					: "Setelan tutor belum terbaca."}
 			</p>
 
 			<ThreadSheet
 				userId={userId}
-				classId={classId}
-				stepId={stepId}
 				stepTitle={stepTitle}
 				thread={open}
 				number={open ? numberOf(open.questionId) : 0}
+				onClose={() => setChat(null)}
 			/>
 		</section>
 	);
@@ -141,7 +142,7 @@ function Settings({
 					Setelan tutor
 				</Button>
 			</SheetTrigger>
-			<SheetContent side="right" className={PANEL} aria-describedby={undefined}>
+			<SheetContent side="right" className={PANEL}>
 				<SheetHeader className="border-b">
 					<SheetTitle>Setelan tutor</SheetTitle>
 					<SheetDescription>{cls.title}</SheetDescription>
@@ -165,6 +166,7 @@ function Settings({
 					</label>
 					<p role="alert" className="text-sm text-destructive empty:hidden">
 						{setEnabled.isError ? "Tidak bisa mengubah setelan. Coba lagi." : ""}
+						{status.isError ? "Setelan tutor tidak terbaca. Muat ulang halaman." : ""}
 					</p>
 					{status.data?.modelAvailable === false ? (
 						<p className="text-sm text-muted-foreground">
@@ -195,38 +197,28 @@ function Settings({
 	);
 }
 
-// The chat a teacher opened, as stored. Closing it clears the search param, so the back button works.
+// The chat a teacher opened, as stored.
 function ThreadSheet({
 	userId,
-	classId,
-	stepId,
 	stepTitle,
 	thread,
 	number,
+	onClose,
 }: {
 	userId: string;
-	classId: ClassId;
-	stepId: StepId;
 	stepTitle: string;
 	thread: ClassTutorThread | undefined;
 	number: number;
+	onClose: () => void;
 }) {
-	const navigate = stepRoute.useNavigate();
 	return (
 		<Sheet
 			open={thread !== undefined}
 			onOpenChange={(next) => {
-				if (!next) {
-					void navigate({
-						to: "/kelas/$classId/langkah/$stepId",
-						params: { classId, stepId },
-						search: {},
-						replace: true,
-					});
-				}
+				if (!next) onClose();
 			}}
 		>
-			<SheetContent side="right" className={PANEL} aria-describedby={undefined}>
+			<SheetContent side="right" className={PANEL}>
 				{thread ? (
 					<>
 						<SheetHeader className="border-b">
