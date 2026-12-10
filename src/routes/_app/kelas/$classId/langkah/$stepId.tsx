@@ -12,6 +12,7 @@ import { postsQuery } from "#/server/discussion-fns";
 import { modulesQuery, progressQuery, stepQuery } from "#/server/module-fns";
 import { quizQuery, teacherQuizQuery } from "#/server/quiz-fns";
 import { mySubmissionQuery } from "#/server/submission-fns";
+import { tutorStatusQuery } from "#/server/tutor-fns";
 
 const classRoute = getRouteApi("/_app/kelas/$classId");
 
@@ -33,6 +34,9 @@ export const Route = createFileRoute("/_app/kelas/$classId/langkah/$stepId")({
 		if (step.kind === "quiz") {
 			if (role === "student") await queryClient.ensureQueryData(quizQuery(user.id, stepId));
 			if (role === "teacher") await queryClient.ensureQueryData(teacherQuizQuery(user.id, stepId));
+			// Prefetched, not ensured: the tutor is an extra on this pane, so a failed status must not
+			// turn the whole quiz into a not-found.
+			await queryClient.prefetchQuery(tutorStatusQuery(user.id, classId));
 		}
 		if (takesSubmissions(step) && role === "student") {
 			await queryClient.ensureQueryData(mySubmissionQuery(user.id, stepId));

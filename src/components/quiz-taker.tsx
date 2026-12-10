@@ -1,6 +1,6 @@
-// Owns: the student's quiz screens inside the step pane (taking it one question at a time, the result list, and "perlu bantuan" once attempts run out), plus the taking view the teacher's Pratinjau reuses. Not here: each kind's answer control and text (src/components/question-kinds-ui.tsx), the step header (src/components/step-reader.tsx), or quiz rules (src/server/quizzes.ts).
+// Owns: the student's quiz screens inside the step pane (taking it one question at a time, the result list with its "Tanya tutor" entry on wrong rows, and "perlu bantuan" once attempts run out), plus the taking view the teacher's Pratinjau reuses. Not here: each kind's answer control and text (src/components/question-kinds-ui.tsx), the tutor sheet itself (src/components/tutor-sheet.tsx), the step header (src/components/step-reader.tsx), or quiz rules (src/server/quizzes.ts).
 
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import {
 	numberError,
 } from "#/components/question-kinds-ui";
 import { Markdown } from "#/components/step-kinds-ui";
+import { TutorEntry } from "#/components/tutor-sheet";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -37,6 +38,7 @@ import {
 	quizQuery,
 	submitAttemptFn,
 } from "#/server/quiz-fns";
+import { tutorStatusQuery } from "#/server/tutor-fns";
 
 type SubmitRefusal = Extract<Awaited<ReturnType<typeof submitAttemptFn>>, { ok: false }>["reason"];
 const SUBMIT_REFUSED: Record<SubmitRefusal, string> = {
@@ -180,17 +182,24 @@ const outcomeOf = (quiz: StudentQuiz): Outcome => {
 	return quiz.attemptsLeft > 0 ? "retry" : "needs_help";
 };
 
-// One question in the result list. Phase 8 adds "Tanya tutor" to wrong rows, under the answer.
+// Graded wrong, as the tutor judges it too. A missing result is an attempt graded before results were
+// stored: unknown, so not "wrong", and no tutor entry (src/server/tutor.ts).
+const gradedWrong = (results: QuizAttempt["results"], id: string) =>
+	Object.hasOwn(results, id) && !results[id];
+
+// One question in the result list, with "Tanya tutor" under the answer when this row can be asked about.
 function ResultRow({
 	q,
 	number,
 	attempt,
 	reveal,
+	tutor,
 }: {
 	q: QuizQuestion;
 	number: number;
 	attempt: QuizAttempt;
 	reveal: NonNullable<StudentQuiz["reveal"]>[number] | undefined;
+	tutor: React.ReactNode;
 }) {
 	return (
 		<li className="flex items-start gap-3 border-b py-2.5">
@@ -203,6 +212,7 @@ function ResultRow({
 				<p className="truncate text-xs text-muted-foreground">
 					Jawabanmu: {answerText(q, attempt.answers[q.id])}
 				</p>
+				{tutor}
 				{reveal ? (
 					<>
 						<p className="text-xs text-muted-foreground">
@@ -227,13 +237,21 @@ function ResultRow({
 }
 
 function QuizResult({
+	userId,
+	classId,
 	quiz,
 	attempt,
+	askable,
 	next,
 	onRetry,
 }: {
+	userId: string;
+	classId: ClassId;
 	quiz: StudentQuiz;
 	attempt: QuizAttempt;
+	// The tutor is on for this class and the attempt below is the student's latest, which is the only
+	// one the server judges "wrong" from.
+	askable: boolean;
 	next: React.ReactNode;
 	onRetry: () => void;
 }) {
@@ -274,7 +292,26 @@ function QuizResult({
 
 			<ol className="mt-6 border-t">
 				{quiz.questions.map((q, i) => (
-					<ResultRow key={q.id} q={q} number={i + 1} attempt={attempt} reveal={reveal.get(q.id)} />
+					<ResultRow
+						key={q.id}
+						q={q}
+						number={i + 1}
+						attempt={attempt}
+						reveal={reveal.get(q.id)}
+						tutor={
+							askable && gradedWrong(attempt.results, q.id) ? (
+								<TutorEntry
+									userId={userId}
+									classId={classId}
+									questionId={q.id}
+									number={i + 1}
+									prompt={q.prompt}
+									answer={answerText(q, attempt.answers[q.id])}
+									attemptLabel={`percobaan ${attempt.attemptNumber}/${quiz.settings.maxAttempts}`}
+								/>
+							) : null
+						}
+					/>
 				))}
 			</ol>
 
@@ -306,6 +343,7 @@ type QuizTakerProps = {
 export function QuizTaker({ userId, classId, stepId, nextStepId }: QuizTakerProps) {
 	const queryClient = useQueryClient();
 	const { data: quiz } = useSuspenseQuery(quizQuery(userId, stepId));
+	const { data: tutor } = useQuery(tutorStatusQuery(userId, classId));
 	const [retrying, setRetrying] = useState(false);
 
 	const refetch = () =>
@@ -339,16 +377,20 @@ export function QuizTaker({ userId, classId, stepId, nextStepId }: QuizTakerProp
 			/>
 		);
 	}
+	// After a pass, the best attempt, which is one that passed. It isn't always the last: a teacher who
+	// lowers the pass score can pass an earlier one.
+	const shown = quiz.passed ? quiz.attempts.reduce((a, b) => (b.score > a.score ? b : a)) : last;
 	return (
 		<QuizResult
 			quiz={quiz}
-			// After a pass, the best attempt, which is one that passed. It isn't always the last: a teacher who
-			// lowers the pass score can pass an earlier one.
-			attempt={quiz.passed ? quiz.attempts.reduce((a, b) => (b.score > a.score ? b : a)) : last}
+			attempt={shown}
 			onRetry={() => {
 				submit.reset();
 				setRetrying(true);
 			}}
+			userId={userId}
+			classId={classId}
+			askable={(tutor?.enabled ?? false) && shown === last}
 			next={
 				nextStepId ? (
 					<Button asChild>

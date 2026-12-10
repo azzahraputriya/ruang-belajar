@@ -1,0 +1,391 @@
+// Owns: the student's AI tutor side sheet: the "Tanya tutor" entry on a wrong result row, the consent step, the chat with its composer, the pending, error, daily-limit and unavailable states, and withdrawing consent. Not here: the result list that opens it (src/components/quiz-taker.tsx), the teacher's switch and reading (src/components/tutor-tab.tsx), or tutor rules (src/server/tutor.ts).
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MessageCircle, Send } from "lucide-react";
+import { useState } from "react";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "#/components/ui/alert-dialog";
+import { Button } from "#/components/ui/button";
+import { Input } from "#/components/ui/input";
+import {
+	Sheet,
+	SheetClose,
+	SheetContent,
+	SheetDescription,
+	SheetHeader,
+	SheetTitle,
+	SheetTrigger,
+} from "#/components/ui/sheet";
+import type { ClassId, QuestionId } from "#/db/ids";
+import { type RefusalOf, refusalMessage } from "#/lib/refused";
+import { orThrow } from "#/server/module-fns";
+import {
+	type TutorChatMessage,
+	type tutorChatFn,
+	sendTutorMessageFn,
+	setTutorConsentFn,
+	tutorChatQuery,
+	tutorStatusQuery,
+} from "#/server/tutor-fns";
+
+// Longest message the server takes (TutorMessageInput in src/server/tutor.ts).
+const MAX_CHARS = 2000;
+
+type ChatRefusal = RefusalOf<typeof tutorChatFn>;
+const CHAT_REFUSED: Record<ChatRefusal, string> = {
+	not_found: "Soal ini sudah tidak ada.",
+	forbidden: "Hanya siswa yang bisa bertanya ke tutor.",
+	tutor_off: "Gurumu mematikan tutor untuk kelas ini.",
+	// Answered by the consent step, never shown as a message.
+	no_consent: "",
+	not_wrong: "Soal ini sudah benar, jadi tidak perlu ditanyakan.",
+};
+
+const SEND_REFUSED: Record<ChatRefusal | RefusalOf<typeof sendTutorMessageFn>, string> = {
+	...CHAT_REFUSED,
+	no_consent: "Kamu belum menyetujui pengiriman data. Buka lagi tutornya.",
+	tutor_unavailable: "Tutor belum tersedia.",
+	daily_cap: "Batas harian tercapai.",
+};
+
+type EntryProps = {
+	userId: string;
+	classId: ClassId;
+	questionId: QuestionId;
+	// The question's place in the result list, which is what the student sees, not its id.
+	number: number;
+	prompt: string;
+	answer: string;
+	// "percobaan 2/3", for the line that keeps the stakes in view.
+	attemptLabel: string;
+};
+
+// The button under a wrong row. The chat loads when it opens, not with the result list.
+export function TutorEntry(props: EntryProps) {
+	return (
+		<Sheet>
+			<SheetTrigger asChild>
+				<span className="-ml-2 pt-0.5">
+					<Button type="button" variant="ghost" size="xs" className="text-primary">
+						<MessageCircle /> Tanya tutor
+					</Button>
+				</span>
+			</SheetTrigger>
+			<SheetContent
+				side="right"
+				className="data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+				aria-describedby={undefined}
+			>
+				<SheetHeader className="border-b">
+					<SheetTitle>Tutor AI</SheetTitle>
+					<SheetDescription>Soal {props.number}</SheetDescription>
+				</SheetHeader>
+				{/* Mounted only while open, so the typed message and any error start fresh each time. */}
+				<TutorBody {...props} />
+			</SheetContent>
+		</Sheet>
+	);
+}
+
+function TutorBody({
+	userId,
+	classId,
+	questionId,
+	number,
+	prompt,
+	answer,
+	attemptLabel,
+}: EntryProps) {
+	const queryClient = useQueryClient();
+	const status = useQuery(tutorStatusQuery(userId, classId));
+	const chat = useQuery(tutorChatQuery(userId, questionId, true));
+	const [text, setText] = useState("");
+	// The student's turn while the model is answering. Nothing is stored until the reply lands.
+	const [sending, setSending] = useState<string | null>(null);
+
+	const refresh = () => queryClient.invalidateQueries({ queryKey: ["tutor"] });
+
+	const send = useMutation({
+		mutationFn: async (value: string) =>
+			orThrow(await sendTutorMessageFn({ data: { questionId, text: value } })),
+		onMutate: (value: string) => setSending(value),
+		onSuccess: async () => {
+			setText("");
+			await refresh();
+		},
+		// The send stored nothing, so the message goes back in the box for another try.
+		onError: (_error, value) => setText(value),
+		onSettled: () => setSending(null),
+	});
+
+	const withdraw = useMutation({
+		mutationFn: async () => orThrow(await setTutorConsentFn({ data: { classId, consent: false } })),
+		onSuccess: refresh,
+	});
+
+	const agree = useMutation({
+		mutationFn: async () => orThrow(await setTutorConsentFn({ data: { classId, consent: true } })),
+		onSuccess: refresh,
+	});
+
+	const recap = <QuestionRecap prompt={prompt} answer={answer} />;
+
+	if (chat.isPending) {
+		return (
+			<Body>
+				<p className="text-sm text-muted-foreground">Memuat…</p>
+			</Body>
+		);
+	}
+	if (chat.isError || !chat.data) {
+		return (
+			<Body>
+				{recap}
+				<p className="text-sm text-destructive">Tutor tidak bisa dibuka. Coba lagi.</p>
+			</Body>
+		);
+	}
+	if (!chat.data.ok && chat.data.reason === "no_consent") {
+		return (
+			<Body>
+				{recap}
+				<Consent
+					onAgree={() => agree.mutate()}
+					pending={agree.isPending}
+					error={agree.isError ? "Tidak bisa menyimpan persetujuan. Coba lagi." : ""}
+				/>
+			</Body>
+		);
+	}
+	if (!chat.data.ok) {
+		return (
+			<Body>
+				{recap}
+				<p className="text-sm">{CHAT_REFUSED[chat.data.reason]}</p>
+			</Body>
+		);
+	}
+
+	const { messages, attemptsLeft, repliesLeft } = chat.data;
+	const cap = status.data?.dailyCap ?? repliesLeft;
+	const trimmed = text.trim();
+	// One slot below the thread, so "can't send" is always said in the same place and only once.
+	// Unknown status is treated as available: the chat loaded, so the tutor is on for this class.
+	let slot: "ready" | "unavailable" | "daily_cap" = "ready";
+	if (status.data?.modelAvailable === false) slot = "unavailable";
+	else if (repliesLeft === 0) slot = "daily_cap";
+
+	return (
+		<Body>
+			{recap}
+			<p className="text-xs text-muted-foreground">
+				Soal {number} · {attemptLabel}, sisa {attemptsLeft} · balasan tutor hari ini{" "}
+				{cap - repliesLeft}/{cap} ·{" "}
+				{attemptsLeft > 0 ? "tutor tidak memberi jawaban" : "tutor boleh membahas jawabannya"}
+			</p>
+
+			<Thread messages={messages} pending={sending} />
+
+			<div className="mt-auto grid gap-2 border-t bg-background pt-3">
+				{slot === "unavailable" ? (
+					<>
+						<p className="text-sm text-muted-foreground">Tutor belum tersedia.</p>
+						<Input disabled placeholder="Tutor belum tersedia" />
+					</>
+				) : null}
+				{slot === "daily_cap" ? (
+					<>
+						<p className="text-sm">
+							<span className="font-medium text-amber-700">Batas harian tercapai.</span> {cap}{" "}
+							balasan tutor terpakai hari ini. Bisa lanjut besok pukul 00.00 WIB. Hubungi guru
+							tentang soal ini kalau tidak bisa menunggu.
+						</p>
+						<Input disabled placeholder="Tutor tidak bisa dibalas hari ini" />
+					</>
+				) : null}
+				{slot === "ready" ? (
+					<form
+						className="flex gap-2"
+						onSubmit={(event) => {
+							event.preventDefault();
+							if (trimmed) send.mutate(trimmed);
+						}}
+					>
+						<Input
+							className="flex-1"
+							placeholder="Tulis pertanyaanmu"
+							maxLength={MAX_CHARS}
+							aria-label="Pertanyaanmu"
+							value={text}
+							disabled={send.isPending}
+							onChange={(event) => setText(event.target.value)}
+						/>
+						<Button
+							type="submit"
+							size="icon"
+							aria-label="Kirim"
+							disabled={!trimmed || send.isPending}
+						>
+							<Send />
+						</Button>
+					</form>
+				) : null}
+				<p role="alert" className="text-sm text-destructive empty:hidden">
+					{refusalMessage(send.error, SEND_REFUSED, "Tutor tidak menjawab. Coba kirim lagi.")}
+				</p>
+				<WithdrawConsent onConfirm={() => withdraw.mutate()} pending={withdraw.isPending} />
+			</div>
+		</Body>
+	);
+}
+
+function Body({ children }: { children: React.ReactNode }) {
+	return (
+		<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">{children}</div>
+	);
+}
+
+function QuestionRecap({ prompt, answer }: { prompt: string; answer: string }) {
+	return (
+		<div className="grid gap-1 border-b pb-3">
+			<p className="text-sm text-pretty">{prompt}</p>
+			<p className="text-xs text-muted-foreground">
+				Jawabanmu: <span className="text-destructive">{answer}</span> · salah
+			</p>
+		</div>
+	);
+}
+
+// Speaker label beside the text, no bubbles, so a long reply stays easy to read on a phone.
+function Thread({
+	messages,
+	pending,
+}: {
+	messages: readonly TutorChatMessage[];
+	pending: string | null;
+}) {
+	if (messages.length === 0 && !pending) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				Tulis apa yang membuatmu bingung. Tutor akan menuntunmu, bukan memberi jawabannya.
+			</p>
+		);
+	}
+	return (
+		<ol className="grid gap-3.5">
+			{messages.map((message) => (
+				<Turn key={message.id} tutor={message.role === "tutor"} text={message.text} />
+			))}
+			{pending ? (
+				<>
+					<Turn tutor={false} text={pending} />
+					<Turn tutor text="Menjawab…" muted />
+				</>
+			) : null}
+		</ol>
+	);
+}
+
+function Turn({ tutor, text, muted }: { tutor: boolean; text: string; muted?: boolean }) {
+	return (
+		<li className="grid grid-cols-[4.5rem_1fr] gap-x-3 text-sm">
+			<span
+				className={`pt-px text-xs ${tutor ? "font-medium text-primary" : "text-muted-foreground"}`}
+			>
+				{tutor ? "Tutor" : "Kamu"}
+			</span>
+			<span className={`min-w-0 text-pretty ${muted ? "text-muted-foreground" : ""}`}>{text}</span>
+		</li>
+	);
+}
+
+// Word for word from mocks/tutor/consent-draft.md, which Afief approved.
+function Consent({
+	onAgree,
+	pending,
+	error,
+}: {
+	onAgree: () => void;
+	pending: boolean;
+	error: string;
+}) {
+	return (
+		<>
+			<p className="text-sm font-medium">Pakai tutor AI?</p>
+			<p className="-mt-2 text-sm text-muted-foreground">
+				Tutor AI membantumu memahami soal yang salah, tanpa memberi jawabannya.
+			</p>
+			<ul className="grid gap-1.5 text-sm text-muted-foreground">
+				<li>
+					<span className="font-medium text-foreground">Yang dikirim:</span> teks soal, jawabanmu,
+					sisa percobaan, dan pesanmu. Namamu tidak dikirim. Jika percobaanmu habis, pembahasan soal
+					juga dikirim agar tutor bisa membahasnya bersamamu.
+				</li>
+				<li>
+					<span className="font-medium text-foreground">Dikirim ke:</span> Anthropic, perusahaan
+					pembuat AI Claude, di luar Indonesia.
+				</li>
+				<li>
+					<span className="font-medium text-foreground">Untuk apa:</span> hanya untuk membalas
+					pesanmu. Gurumu bisa membaca percakapanmu dengan tutor.
+				</li>
+				<li>Kamu bisa berhenti kapan saja.</li>
+			</ul>
+			<div className="mt-auto grid gap-2 border-t pt-3">
+				<p role="alert" className="text-sm text-destructive empty:hidden">
+					{error}
+				</p>
+				<div className="flex gap-2">
+					<Button type="button" disabled={pending} onClick={onAgree}>
+						Setuju dan mulai
+					</Button>
+					<SheetClose asChild>
+						<Button type="button" variant="ghost">
+							Nanti saja
+						</Button>
+					</SheetClose>
+				</div>
+			</div>
+		</>
+	);
+}
+
+function WithdrawConsent({ onConfirm, pending }: { onConfirm: () => void; pending: boolean }) {
+	return (
+		<AlertDialog>
+			<AlertDialogTrigger asChild>
+				<Button
+					type="button"
+					variant="ghost"
+					size="xs"
+					disabled={pending}
+					className="justify-self-start text-muted-foreground"
+				>
+					Berhenti pakai tutor
+				</Button>
+			</AlertDialogTrigger>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle>Berhenti pakai tutor AI?</AlertDialogTitle>
+					<AlertDialogDescription>
+						Tidak ada lagi yang dikirim ke tutor. Percakapanmu yang tersimpan tetap ada dan tetap
+						bisa dibaca gurumu. Kamu bisa menyetujuinya lagi kapan saja.
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel>Batal</AlertDialogCancel>
+					<AlertDialogAction onClick={onConfirm}>Berhenti</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
+	);
+}
