@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Fold } from "#/components/fold";
 import { Byline, ItemMenu, WriteBox } from "#/components/post-parts";
 import { Markdown } from "#/components/step-kinds-ui";
 import type { ClassId } from "#/db/ids";
@@ -114,7 +115,9 @@ function Item({ announcement: a, teacher }: { announcement: Announcement; teache
 					onCancel={() => setEditing(false)}
 				/>
 			) : (
-				<Markdown className="text-sm leading-6">{a.body}</Markdown>
+				<Fold>
+					<Markdown className="text-sm leading-6">{a.body}</Markdown>
+				</Fold>
 			)}
 			<p role="alert" className="text-sm text-destructive empty:hidden">
 				{refusalMessage(remove.error, REFUSED, "Tidak bisa menghapus. Coba lagi.")}

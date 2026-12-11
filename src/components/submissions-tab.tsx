@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { PaneMessage } from "#/components/pane-message";
-import { SubmissionPane } from "#/components/submission-pane";
+import { SavedNote, SubmissionPane, useSavedNote } from "#/components/submission-pane";
 import { Late } from "#/components/submission-parts";
 import type { StepId } from "#/db/ids";
 import type { Rubric } from "#/server/step-kinds";
@@ -46,6 +46,7 @@ export function SubmissionsTab({
 }) {
 	const { data: students, isError } = useQuery(stepSubmissionsQuery(userId, stepId));
 	const [picked, setPicked] = useState<string | undefined>();
+	const note = useSavedNote();
 	// The first piece of handed-in work (to grade, or for a reflection to read), else the first student.
 	const first = (students?.find((s) => s.submission?.status === "submitted") ?? students?.[0])
 		?.userId;
@@ -63,13 +64,16 @@ export function SubmissionsTab({
 	const late = students.filter((s) => s.submission?.late).length;
 
 	return (
-		<div className="mt-3 grid border-t md:grid-cols-[16rem_minmax(0,1fr)]">
-			<nav aria-label="Siswa" className="border-b py-2 md:border-r md:border-b-0">
+		<div className="mt-3 grid border-t grid-cols-1 xl:grid-cols-[16rem_minmax(0,1fr)]">
+			<nav
+				aria-label="Siswa"
+				className="max-h-80 overflow-y-auto border-b py-2 xl:max-h-none xl:overflow-visible xl:border-r xl:border-b-0"
+			>
 				<p className="px-4 py-1.5 text-xs text-muted-foreground">
 					{scored
 						? `${waitingOn(students, scored)} perlu dinilai`
 						: `${students.filter((s) => s.submission?.status === "submitted").length} terkumpul`}{" "}
-					· {late} terlambat · {students.filter(notIn).length} belum
+					· {late} terlambat · {students.filter(notIn).length} belum mengumpulkan
 				</p>
 				<ol>
 					{students.map((st) => {
@@ -99,12 +103,23 @@ export function SubmissionsTab({
 					})}
 				</ol>
 			</nav>
-			<SubmissionPane
-				key={open.userId}
-				target={{ stepTitle, dueAt, rubric, scored, name: open.name, submission: open.submission }}
-				// Stays on this student after a grade or return, instead of following the default to whoever waits next.
-				onDone={async () => setPicked(open.userId)}
-			/>
+			<div className="grid content-start">
+				<SavedNote className="px-4 pt-5 md:px-8">{note.saved}</SavedNote>
+				<SubmissionPane
+					key={open.userId}
+					target={{
+						stepTitle,
+						dueAt,
+						rubric,
+						scored,
+						name: open.name,
+						submission: open.submission,
+					}}
+					// Stays on this student after a grade or return, instead of following the default to whoever waits next.
+					onDone={async () => setPicked(open.userId)}
+					onSaved={note.show}
+				/>
+			</div>
 		</div>
 	);
 }

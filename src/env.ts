@@ -8,6 +8,9 @@ const Env = type({
 	BETTER_AUTH_URL: "string.url",
 	// Where uploaded files live on disk. Relative paths start from the working directory.
 	UPLOAD_DIR: ["string > 0", "=", "./data/uploads"],
+	// The AI tutor's key, only on the VPS. Left out or empty turns the tutor off instead of crashing
+	// the app, so a missing key never takes the rest of the LMS down.
+	"ANTHROPIC_API_KEY?": "string",
 });
 
 const parsed = Env(process.env);

@@ -36,3 +36,9 @@ export type PostId = typeof PostId.infer;
 
 export const AnnouncementId = type("string.uuid").brand("AnnouncementId");
 export type AnnouncementId = typeof AnnouncementId.infer;
+
+export const TutorThreadId = type("string.uuid").brand("TutorThreadId");
+export type TutorThreadId = typeof TutorThreadId.infer;
+
+export const TutorMessageId = type("string.uuid").brand("TutorMessageId");
+export type TutorMessageId = typeof TutorMessageId.infer;

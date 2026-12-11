@@ -1,8 +1,9 @@
-// Owns: quiz questions with their answer keys, quiz attempts and grading, and the rule for when a student may see solutions. The one app module that reads question_key. Not here: each question kind's shapes and grading rule (src/server/question-kinds.ts), quiz status (src/server/step-kinds.ts), or session wiring (src/server/quiz-fns.ts).
+// Owns: quiz questions with their answer keys, quiz attempts and grading, and the rule for when a student may see solutions. One of the two app modules that read question_key, with src/server/tutor.ts. Not here: each question kind's shapes and grading rule (src/server/question-kinds.ts), quiz status (src/server/step-kinds.ts), or session wiring (src/server/quiz-fns.ts).
 
 import { type } from "arktype";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { user } from "#/db/auth-schema.gen";
+import { byName } from "#/db/name-order";
 import { classMember } from "#/db/class-schema";
 import { moduleTable, step } from "#/db/content-schema";
 import { db } from "#/db/client";
@@ -78,8 +79,9 @@ const questionsWithKeys = (conn: Conn, stepId: StepId) =>
 		.orderBy(asc(question.position));
 
 // The correct answer, feedback, and solution of every question. Only after this student passes.
-// Running out of attempts doesn't reveal them: a teacher can raise maxAttempts, and the student
-// would retry with the answers in hand. Help after a failed quiz comes from the teacher or the tutor.
+// Running out of attempts doesn't reveal them here: a teacher can raise maxAttempts, and the student
+// would retry with the answers in hand. Help after a failed quiz comes from the teacher, or from the
+// AI tutor, which does walk through the solution once no attempts are left (src/server/tutor.ts).
 async function revealFor(conn: Conn, stepId: StepId) {
 	const rows = await questionsWithKeys(conn, stepId);
 	return rows.map(({ question: q, key }) => ({
@@ -247,7 +249,7 @@ export async function quizAttempts(actor: UserId, stepId: StepId) {
 			),
 		)
 		.where(eq(quizAttempt.stepId, stepId))
-		.orderBy(asc(user.username), asc(quizAttempt.attemptNumber));
+		.orderBy(...byName, asc(quizAttempt.attemptNumber));
 	return {
 		ok: true,
 		attempts: attempts.map((a) => Object.assign(a, { answers: StoredAnswers.assert(a.answers) })),

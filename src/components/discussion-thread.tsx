@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Fold } from "#/components/fold";
 import { Byline, ItemMenu, WriteBox } from "#/components/post-parts";
 import type { StepId } from "#/db/ids";
 import { type RefusalOf, refusalMessage } from "#/lib/refused";
@@ -107,7 +108,11 @@ function PostItem({
 					/>
 				</div>
 			) : (
-				<p className="text-sm leading-6 text-pretty whitespace-pre-wrap">{post.body}</p>
+				<Fold>
+					<p className="text-sm leading-6 text-pretty whitespace-pre-wrap wrap-anywhere">
+						{post.body}
+					</p>
+				</Fold>
 			)}
 			<p role="alert" className="text-sm text-destructive empty:hidden">
 				{refusalMessage(remove.error, POST_REFUSED, "Tidak bisa menghapus. Coba lagi.")}

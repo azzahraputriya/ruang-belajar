@@ -10,7 +10,8 @@ import {
 	PlayCircle,
 	type LucideIcon,
 } from "lucide-react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { AssignmentFields, checkAssignment } from "#/components/assignment-fields";
 import { TextareaField, FormField } from "#/components/form-field";
 import { RubricLine } from "#/components/submission-parts";
@@ -42,13 +43,28 @@ type KindUi<K extends StepKind> = {
 
 const MONO = "min-h-80 font-mono text-[13px] leading-6";
 
+// Teachers paste tables of data. A wide one scrolls sideways on its own instead of widening the page.
+const COMPONENTS: Components = {
+	table: ({ node: _node, ...props }) => (
+		<div className="overflow-x-auto">
+			<table {...props} />
+		</div>
+	),
+};
+
+// GitHub-style markdown for tables and bare links. A single ~ stays plain text: teachers write
+// "~10 m/s" for "about", and the default would strike it through.
+const PLUGINS: Options["remarkPlugins"] = [[remarkGfm, { singleTilde: false }]];
+
 // react-markdown's defaults drop raw HTML and unsafe link schemes such as javascript:.
 // Keep them: no rehype-raw, no custom urlTransform, no skipHtml override.
 // `className` resizes it: utilities win over the .markdown component class.
 export function Markdown({ children, className }: { children: string; className?: string }) {
 	return (
 		<div className={className ? `markdown ${className}` : "markdown"}>
-			<ReactMarkdown>{children}</ReactMarkdown>
+			<ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS}>
+				{children}
+			</ReactMarkdown>
 		</div>
 	);
 }
@@ -107,7 +123,7 @@ export function QuizSettingsFields({
 							aria-invalid={errors[id] ? true : undefined}
 							value={numberValue(value[id])}
 							onChange={(e) => onChange({ ...value, [id]: e.target.valueAsNumber })}
-							className="h-7 w-16 tabular-nums"
+							className="h-7 w-20 shrink-0 tabular-nums"
 						/>
 					</label>
 				))}

@@ -1,4 +1,4 @@
-// Owns: the teacher's quiz editor in the step pane: the top rows (Tulis and Pratinjau with the step's own move, delete, and Simpan, then title and settings), the question list with each key, and the editor for one question, plus saving, moving, and deleting questions. Not here: saving, moving, or deleting the step (src/components/step-form.tsx), the student's screens it previews (src/components/quiz-taker.tsx), or quiz rules (src/server/quizzes.ts).
+// Owns: the teacher's quiz editor in the step pane: the top rows (Tulis, Pratinjau and Tutor with the step's own move, delete, and Simpan, then title and settings), the question list with each key, and the editor for one question, plus saving, moving, and deleting questions. Not here: saving, moving, or deleting the step (src/components/step-form.tsx), the student's screens it previews (src/components/quiz-taker.tsx), the Tutor tab's own contents (src/components/tutor-tab.tsx), or quiz rules (src/server/quizzes.ts).
 
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
@@ -18,6 +18,7 @@ import {
 	keyText,
 	letter,
 } from "#/components/question-kinds-ui";
+import { LineTextarea } from "#/components/form-field";
 import { QuizTaking } from "#/components/quiz-taker";
 import {
 	type ContentOf,
@@ -26,6 +27,7 @@ import {
 	checkStepContent,
 } from "#/components/step-kinds-ui";
 import { StepArticle } from "#/components/step-reader";
+import { TutorTab } from "#/components/tutor-tab";
 import { Button } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Input } from "#/components/ui/input";
@@ -39,7 +41,7 @@ import {
 } from "#/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Textarea } from "#/components/ui/textarea";
-import type { QuestionId, StepId } from "#/db/ids";
+import type { ClassId, QuestionId, StepId } from "#/db/ids";
 import type { QuestionKind } from "#/db/quiz-schema";
 import { formatDecimal, parseDecimal } from "#/lib/decimal";
 import { refusalMessage } from "#/lib/refused";
@@ -278,7 +280,7 @@ function KeyEditor({
 	const setChoice = (id: string, text: string) =>
 		onChange({ ...draft, choices: draft.choices.map((c) => (c.id === id ? { id, text } : c)) });
 	const rows = draft.choices.map((c, i) => (
-		<div key={c.id} className="flex items-center gap-2">
+		<div key={c.id} className="flex items-start gap-2 [&>button:first-child]:mt-1.5">
 			{single ? (
 				<RadioGroupItem value={c.id} aria-label={`${letter(i)} benar`} />
 			) : (
@@ -294,21 +296,24 @@ function KeyEditor({
 					}
 				/>
 			)}
-			<span className="w-4 text-center text-xs text-muted-foreground">{letter(i)}</span>
-			<Input
+			<span className="mt-1.5 w-4 shrink-0 text-center text-xs text-muted-foreground">
+				{letter(i)}
+			</span>
+			<LineTextarea
 				id={i === 0 ? "q-choices" : undefined}
 				aria-label={`Pilihan ${letter(i)}`}
 				autoComplete="off"
 				maxLength={2000}
 				value={c.text}
-				onChange={(e) => setChoice(c.id, e.target.value)}
-				className="h-7"
+				onValueChange={(text) => setChoice(c.id, text)}
+				className="min-h-7 min-w-0 flex-1"
 				{...(i === 0 ? invalidProps("q-choices", errors) : {})}
 			/>
 			<Button
 				type="button"
 				size="icon-xs"
 				variant="ghost"
+				className="mt-0.5"
 				aria-label={`Hapus pilihan ${letter(i)}`}
 				disabled={draft.choices.length <= 2}
 				onClick={() =>
@@ -369,8 +374,13 @@ function focusFirst(form: HTMLFormElement, errors: FieldErrors) {
 	return true;
 }
 
+type EditorTab = "tulis" | "pratinjau" | "tutor";
+const isEditorTab = (value: string): value is EditorTab =>
+	value === "tulis" || value === "pratinjau" || value === "tutor";
+
 type QuizEditorProps = {
 	userId: string;
+	classId: ClassId;
 	stepId: StepId;
 	initial: StepDraft;
 	// For Pratinjau's "tenggat" line.
@@ -384,7 +394,7 @@ type QuizEditorProps = {
 // Render with key={stepId}. The step (title and settings) and the open question save separately,
 // each with its own button, and the page asks before either's unsaved edits are lost.
 export function QuizEditor(props: QuizEditorProps) {
-	const { userId, stepId, initial, dueAt, onSave } = props;
+	const { userId, classId, stepId, initial, dueAt, onSave } = props;
 	const queryClient = useQueryClient();
 	const quizKey = teacherQuizQuery(userId, stepId).queryKey;
 	const { data: questions } = useSuspenseQuery(teacherQuizQuery(userId, stepId));
@@ -393,7 +403,7 @@ export function QuizEditor(props: QuizEditorProps) {
 	const [draft, setDraft] = useState(initial);
 	const [saved, setSaved] = useState(initial);
 	const [stepErrors, setStepErrors] = useState<FieldErrors>({});
-	const [preview, setPreview] = useState(false);
+	const [tab, setTab] = useState<EditorTab>("tulis");
 	const stepDirty = comparableStep(draft) !== comparableStep(saved);
 	const saveStep = useMutation({ mutationFn: onSave, onSuccess: (_, value) => setSaved(value) });
 
@@ -512,8 +522,8 @@ export function QuizEditor(props: QuizEditorProps) {
 				}}
 			/>
 			<Tabs
-				value={preview ? "pratinjau" : "tulis"}
-				onValueChange={(value) => setPreview(value === "pratinjau")}
+				value={tab}
+				onValueChange={(value) => setTab(isEditorTab(value) ? value : "tulis")}
 				className="gap-0"
 			>
 				<form method="post" noValidate onSubmit={onSubmitStep} className="px-4 pt-6 md:px-8">
@@ -527,12 +537,13 @@ export function QuizEditor(props: QuizEditorProps) {
 							<TabsList>
 								<TabsTrigger value="tulis">Tulis</TabsTrigger>
 								<TabsTrigger value="pratinjau">Pratinjau</TabsTrigger>
+								<TabsTrigger value="tutor">Tutor</TabsTrigger>
 							</TabsList>
 						}
 					/>
 					{/* Its own row: beside the tabs and actions it wraps once "Belum disimpan" shows. */}
 					<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-						<Input
+						<LineTextarea
 							id="title"
 							name="title"
 							aria-label="Judul"
@@ -540,8 +551,8 @@ export function QuizEditor(props: QuizEditorProps) {
 							maxLength={200}
 							autoComplete="off"
 							value={draft.title}
-							onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-							className="h-8 w-64 max-w-full font-medium"
+							onValueChange={(title) => setDraft({ ...draft, title })}
+							className="min-w-0 flex-[1_1_16rem] font-medium"
 							{...invalidProps("title", stepErrors)}
 						/>
 						<QuizSettingsFields
@@ -556,6 +567,17 @@ export function QuizEditor(props: QuizEditorProps) {
 					</p>
 				</form>
 
+				{/* Kept mounted while hidden, so the open chat survives a look at Tulis. */}
+				<TabsContent value="tutor" forceMount className="data-[state=inactive]:hidden">
+					<TutorTab
+						userId={userId}
+						classId={classId}
+						stepId={stepId}
+						stepTitle={saved.title}
+						questionIds={questions.map((q) => q.id)}
+					/>
+				</TabsContent>
+
 				<TabsContent value="pratinjau">
 					<StepArticle kind="quiz" title={draft.title.trim() || "Tanpa judul"} dueAt={dueAt}>
 						<QuizTaking
@@ -567,9 +589,12 @@ export function QuizEditor(props: QuizEditorProps) {
 
 				<TabsContent
 					value="tulis"
-					className="mt-4 grid border-t md:grid-cols-[18rem_minmax(0,1fr)]"
+					className="mt-4 grid border-t grid-cols-1 xl:grid-cols-[18rem_minmax(0,1fr)]"
 				>
-					<nav aria-label="Soal" className="border-b py-2 md:border-r md:border-b-0">
+					<nav
+						aria-label="Soal"
+						className="max-h-80 overflow-y-auto border-b py-2 xl:max-h-none xl:overflow-visible xl:border-r xl:border-b-0"
+					>
 						<ol>
 							{questions.map((q, i) => {
 								const active = q.id === selected;
@@ -622,9 +647,9 @@ export function QuizEditor(props: QuizEditorProps) {
 						noValidate
 						onSubmit={onSubmitQuestion}
 						aria-label={heading}
-						className="grid max-w-2xl content-start gap-4 px-4 py-5 md:px-8"
+						className="grid max-w-2xl grid-cols-1 content-start gap-4 px-4 py-5 md:px-8"
 					>
-						<div className="flex items-center gap-2">
+						<div className="flex flex-wrap items-center gap-2">
 							<h2 className="text-sm font-medium">{heading}</h2>
 							<Select
 								value={qDraft.kind}
@@ -684,7 +709,7 @@ export function QuizEditor(props: QuizEditorProps) {
 						<KeyEditor draft={qDraft} onChange={setQDraft} errors={qErrors} />
 						<div className="grid gap-1.5">
 							<label htmlFor="q-feedback" className="text-xs text-muted-foreground">
-								Umpan balik
+								Umpan balik · tampil setelah lulus
 							</label>
 							<Textarea
 								id="q-feedback"

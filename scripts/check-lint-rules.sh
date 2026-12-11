@@ -30,6 +30,7 @@ probe no-header.ts 'ruang(file-header)' 'export const n = 1;\n'
 probe key-import.ts 'ruang(question-key-server-only)' '// Owns: probe.\nimport { questionKey } from "#/db/question-key-schema";\nexport const k = questionKey;\n'
 probe key-reexport-fns.ts 'ruang(question-key-server-only)' '// Owns: probe.\nexport * from "#/db/question-key-schema";\n'
 probe quizzes.ts 'ruang(question-key-server-only)' '// Owns: probe.\nexport const load = async () => import("#/db/question-key-schema");\n'
+probe tutor.ts 'ruang(question-key-server-only)' '// Owns: probe.\nimport { questionKey } from "#/db/question-key-schema";\nexport const t = questionKey;\n'
 
 out=$(./node_modules/.bin/oxlint "$dir" 2>&1 || true)
 

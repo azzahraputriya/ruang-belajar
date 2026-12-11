@@ -1,6 +1,7 @@
 // Owns: the small pieces the student's submission sheet and the teacher's grading pane share (file rows, the lateness mark, the rubric line, the return comment, the grade result, sizes). Not here: the screens that use them (src/components/submission-sheet.tsx, src/components/submission-pane.tsx).
 
 import { CircleAlert, Download, Paperclip, X } from "lucide-react";
+import { Fold } from "#/components/fold";
 import { Button } from "#/components/ui/button";
 import type { Rubric } from "#/server/step-kinds";
 import type { SubmissionView } from "#/server/submissions";
@@ -8,9 +9,10 @@ import { formatDayTime } from "#/lib/wib";
 
 const SIZE = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
 
-// "640 KB", "1,8 MB".
+// "66 B", "640 KB", "1,8 MB".
 export function formatSize(bytes: number) {
-	if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+	if (bytes < 1024) return `${bytes} B`;
+	if (Math.round(bytes / 1024) < 1024) return `${Math.round(bytes / 1024)} KB`;
 	return `${SIZE.format(bytes / (1024 * 1024))} MB`;
 }
 
@@ -71,7 +73,9 @@ export function ReturnNote({ comment, at }: { comment: string; at: Date | null }
 				<CircleAlert aria-hidden="true" className="size-4" /> Dikembalikan
 				{at ? ` · ${formatDayTime(at)}` : null}
 			</p>
-			<p className="text-sm whitespace-pre-wrap">{comment}</p>
+			<Fold>
+				<p className="text-sm whitespace-pre-wrap wrap-anywhere">{comment}</p>
+			</Fold>
 		</div>
 	);
 }
@@ -139,7 +143,7 @@ export function GradeResult({
 	return (
 		<section aria-label="Nilai" className={className}>
 			<p className="text-xs text-muted-foreground">
-				Nilai{submission.gradedAt ? ` · ${formatDayTime(submission.gradedAt)}` : null}
+				Nilai{submission.gradedAt ? ` · dinilai ${formatDayTime(submission.gradedAt)}` : null}
 			</p>
 			<p className="mt-1">
 				<span className="text-5xl font-semibold tracking-tight tabular-nums">
@@ -168,7 +172,11 @@ export function GradeResult({
 			{submission.comment ? (
 				<>
 					<p className="mt-4 text-xs text-muted-foreground">Komentar guru</p>
-					<p className="mt-1 text-sm whitespace-pre-wrap">{submission.comment}</p>
+					<div className="mt-1">
+						<Fold>
+							<p className="text-sm whitespace-pre-wrap wrap-anywhere">{submission.comment}</p>
+						</Fold>
+					</div>
 				</>
 			) : null}
 		</section>

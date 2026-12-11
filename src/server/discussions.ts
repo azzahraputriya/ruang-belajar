@@ -3,6 +3,7 @@
 import { type } from "arktype";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { user } from "#/db/auth-schema.gen";
+import { byName } from "#/db/name-order";
 import { classMember } from "#/db/class-schema";
 import { moduleTable, step } from "#/db/content-schema";
 import { db } from "#/db/client";
@@ -226,7 +227,7 @@ export async function discussionProgress(actor: UserId, stepId: StepId) {
 			.from(classMember)
 			.innerJoin(user, eq(user.id, classMember.userId))
 			.where(and(eq(classMember.classId, access.classId), eq(classMember.role, "student")))
-			.orderBy(asc(user.username)),
+			.orderBy(...byName),
 		countedPosts(eq(discussionPost.stepId, stepId)),
 	]);
 	const countOf = new Map(counts.map((row) => [row.studentId, row]));

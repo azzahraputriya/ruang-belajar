@@ -12,7 +12,7 @@ import {
 	comparableStep,
 } from "#/components/editor-parts";
 import { DiscussionTab, livePostCount } from "#/components/discussion-tab";
-import { FormField } from "#/components/form-field";
+import { LineField } from "#/components/form-field";
 import { QuizEditor } from "#/components/quiz-editor";
 import { StepArticle } from "#/components/step-reader";
 import { SubmissionsTab, waitingOn } from "#/components/submissions-tab";
@@ -54,6 +54,8 @@ type StepFormProps<K extends StepKind> = {
 	// A third tab after Pratinjau. Its content sits outside the step's <form>, so its own buttons and
 	// inputs never save the step.
 	extraTab?: { label: React.ReactNode; content: React.ReactNode };
+	// Beside the tabs. A new step is otherwise a blank form that never says which kind or module.
+	note?: string;
 };
 
 type EditorTab = "tulis" | "pratinjau" | "extra";
@@ -111,13 +113,18 @@ export function StepForm<K extends StepKind>(props: StepFormProps<K>) {
 						actionError={props.actionError ?? null}
 						actions={props.actions}
 						left={
-							<TabsList>
-								<TabsTrigger value="tulis">Tulis</TabsTrigger>
-								<TabsTrigger value="pratinjau">Pratinjau</TabsTrigger>
-								{props.extraTab ? (
-									<TabsTrigger value="extra">{props.extraTab.label}</TabsTrigger>
+							<div className="flex min-w-0 items-center gap-3">
+								<TabsList>
+									<TabsTrigger value="tulis">Tulis</TabsTrigger>
+									<TabsTrigger value="pratinjau">Pratinjau</TabsTrigger>
+									{props.extraTab ? (
+										<TabsTrigger value="extra">{props.extraTab.label}</TabsTrigger>
+									) : null}
+								</TabsList>
+								{props.note ? (
+									<p className="min-w-0 truncate text-xs text-muted-foreground">{props.note}</p>
 								) : null}
-							</TabsList>
+							</div>
 						}
 					/>
 				</div>
@@ -130,7 +137,7 @@ export function StepForm<K extends StepKind>(props: StepFormProps<K>) {
 					value="tulis"
 					className="mx-auto grid w-full max-w-3xl gap-5 px-4 pt-3 pb-8 md:px-8"
 				>
-					<FormField
+					<LineField
 						id="title"
 						label="Judul"
 						placeholder={STEP_KIND_UI[kind].label}
@@ -138,7 +145,7 @@ export function StepForm<K extends StepKind>(props: StepFormProps<K>) {
 						autoComplete="off"
 						error={errors.title}
 						value={draft.title}
-						onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+						onValueChange={(title) => setDraft({ ...draft, title })}
 					/>
 					<StepFields
 						kind={kind}
@@ -277,6 +284,7 @@ export function StepEditor({ userId, classId, step, module }: StepEditorProps) {
 		return (
 			<QuizEditor
 				userId={userId}
+				classId={classId}
 				stepId={step.id}
 				initial={{ title: step.title, content: step.content }}
 				dueAt={module.dueAt}
@@ -302,12 +310,19 @@ export function StepEditor({ userId, classId, step, module }: StepEditorProps) {
 type NewStepProps<K extends StepKind> = {
 	classId: ClassId;
 	moduleId: ModuleId;
+	moduleTitle: string;
 	kind: K;
 	dueAt: Date | null;
 };
 
 // Saving creates the step and opens it in its editor.
-export function NewStep<K extends StepKind>({ classId, moduleId, kind, dueAt }: NewStepProps<K>) {
+export function NewStep<K extends StepKind>({
+	classId,
+	moduleId,
+	moduleTitle,
+	kind,
+	dueAt,
+}: NewStepProps<K>) {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
 	return (
@@ -315,6 +330,7 @@ export function NewStep<K extends StepKind>({ classId, moduleId, kind, dueAt }: 
 			kind={kind}
 			initial={{ title: "", content: STEP_KIND_UI[kind].empty }}
 			dueAt={dueAt}
+			note={`Langkah ${STEP_KIND_UI[kind].label} baru di ${moduleTitle}`}
 			onSave={async (draft) => {
 				const { step } = orThrow(
 					await createStepFn({ data: { moduleId, step: { kind, ...draft } } }),

@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Undo2 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
 	FileList,
 	GradeResult,
@@ -31,6 +31,29 @@ const REFUSED: Record<RefusalOf<typeof gradeFn> | RefusalOf<typeof returnSubmiss
 // Same cap as the server's Comment type.
 const COMMENT_MAX = 5000;
 
+// The grade form vanishes on success, so without a word the teacher only sees things move. The list
+// around the pane renders it, not the pane: the pane is keyed per student, and in the queue it
+// remounts the moment the next one opens. It clears itself, so it can't still read "Dikembalikan"
+// once the student has handed in again.
+export function useSavedNote() {
+	const [saved, setSaved] = useState("");
+	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(timer.current), []);
+	const show = (message: string) => {
+		setSaved(message);
+		clearTimeout(timer.current);
+		timer.current = setTimeout(() => setSaved(""), 5000);
+	};
+	return { saved, show };
+}
+
+// `empty:hidden` is on the element itself, so its padding goes with it when there is nothing to say.
+export function SavedNote({ children, className = "" }: { children: string; className?: string }) {
+	return (
+		<output className={`text-sm text-emerald-700 empty:hidden ${className}`}>{children}</output>
+	);
+}
+
 export type PaneTarget = {
 	stepTitle: string;
 	dueAt: Date | null;
@@ -51,9 +74,12 @@ export const lastSubmit = (submission: SubmissionView) =>
 export function SubmissionPane({
 	target,
 	onDone,
+	onSaved,
 }: {
 	target: PaneTarget;
 	onDone?: () => Promise<void>;
+	// Told "Nilai tersimpan." or "Dikembalikan ke siswa." so the list can say so where it survives.
+	onSaved: (message: string) => void;
 }) {
 	const { submission, stepTitle, dueAt, name } = target;
 	const resubmitted = (submission?.events.filter((e) => e.action === "submit").length ?? 0) > 1;
@@ -69,7 +95,10 @@ export function SubmissionPane({
 	else if (submission.status === "returned") state = "Menunggu siswa mengumpulkan lagi.";
 
 	return (
-		<section aria-label={name} className="grid max-w-2xl content-start gap-4 px-4 py-6 md:px-8">
+		<section
+			aria-label={name}
+			className="grid max-w-2xl grid-cols-1 content-start gap-4 px-4 py-6 md:px-8"
+		>
 			<div>
 				<p className="text-xs text-muted-foreground">
 					{stepTitle}
@@ -94,7 +123,7 @@ export function SubmissionPane({
 				<ReturnNote comment={lastReturn.comment} at={lastReturn.at} />
 			) : null}
 			{submission?.text ? (
-				<p className="text-sm leading-6 whitespace-pre-wrap">{submission.text}</p>
+				<p className="text-sm leading-6 whitespace-pre-wrap wrap-anywhere">{submission.text}</p>
 			) : null}
 			{submission ? <FileList files={submission.files} /> : null}
 			{submission?.status === "graded" ? (
@@ -106,6 +135,7 @@ export function SubmissionPane({
 					rubric={target.rubric}
 					scored={target.scored}
 					onDone={onDone}
+					onSaved={onSaved}
 				/>
 			) : null}
 		</section>
@@ -117,11 +147,13 @@ function GradeForm({
 	rubric,
 	scored,
 	onDone,
+	onSaved,
 }: {
 	submission: SubmissionView;
 	rubric: Rubric | undefined;
 	scored: boolean;
 	onDone: (() => Promise<void>) | undefined;
+	onSaved: (message: string) => void;
 }) {
 	const queryClient = useQueryClient();
 	const commentId = useId();
@@ -138,16 +170,17 @@ function GradeForm({
 		? rubric.reduce((sum, c) => sum + (Number.parseInt(points[c.id] ?? "", 10) || 0), 0)
 		: undefined;
 
-	const after = {
+	const after = (done: string) => ({
 		onSuccess: async () => {
+			onSaved(done);
 			await onDone?.();
 			await queryClient.invalidateQueries({ queryKey: ["grading"] });
 		},
-	};
+	});
 	const gradeIt = useMutation({
 		mutationFn: async (input: Parameters<typeof gradeFn>[0]["data"]["grade"]) =>
 			orThrow(await gradeFn({ data: { submissionId: submission.id, grade: input } })),
-		...after,
+		...after("Nilai tersimpan."),
 	});
 	const returnIt = useMutation({
 		mutationFn: async (text: string) =>
@@ -156,7 +189,7 @@ function GradeForm({
 					data: { submissionId: submission.id, input: { comment: text } },
 				}),
 			),
-		...after,
+		...after("Dikembalikan ke siswa."),
 	});
 	const pending = gradeIt.isPending || returnIt.isPending;
 
@@ -221,7 +254,7 @@ function GradeForm({
 				setPoints((p) => ({ ...p, [id]: e.target.value }));
 				clearProblem();
 			}}
-			className="h-8 w-16 tabular-nums"
+			className="h-8 w-16 shrink-0 tabular-nums"
 		/>
 	);
 
@@ -232,27 +265,27 @@ function GradeForm({
 	return (
 		<>
 			{scored ? (
-				<div className="grid gap-2">
+				<div className="grid grid-cols-1 gap-2">
 					{rubric ? (
 						<>
 							{rubric.map((c) => (
 								<label key={c.id} className="flex items-center gap-3 text-sm">
-									<span className="min-w-0 flex-1">
+									<span className="min-w-0 flex-1 wrap-anywhere">
 										{c.title}
 										{c.description ? (
 											<span className="block text-xs text-muted-foreground">{c.description}</span>
 										) : null}
 									</span>
 									{pointInput(c.id, `Poin ${c.title}`, c.maxPoints)}
-									<span className="w-12 whitespace-nowrap text-muted-foreground tabular-nums">
+									<span className="w-12 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
 										/ {c.maxPoints}
 									</span>
 								</label>
 							))}
 							<p className="flex items-center gap-3 border-t pt-2 text-sm">
 								<span className="flex-1 font-medium">Total</span>
-								<span className="w-16 px-2.5 font-semibold tabular-nums">{total}</span>
-								<span className="w-12 whitespace-nowrap text-muted-foreground tabular-nums">
+								<span className="w-16 shrink-0 px-2.5 font-semibold tabular-nums">{total}</span>
+								<span className="w-12 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
 									/ {rubricTotal(rubric)}
 								</span>
 							</p>
@@ -261,7 +294,7 @@ function GradeForm({
 						<label className="flex items-center gap-3 text-sm">
 							<span className="flex-1 font-medium">Nilai</span>
 							{pointInput("score", "Nilai", 100)}
-							<span className="w-12 whitespace-nowrap text-muted-foreground tabular-nums">
+							<span className="w-12 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
 								/ 100
 							</span>
 						</label>
