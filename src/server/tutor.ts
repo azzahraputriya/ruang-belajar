@@ -1,4 +1,4 @@
-// Owns: who may chat with the AI tutor, what the model is told about a question, the daily reply cap, the stored threads and messages, and the class tutor switch and student consent. The second app module that reads question_key, and it reads it only when the student has no attempts left. Not here: the system prompt (src/server/tutor-prompt.ts), the API call (src/server/tutor-model.ts), or session wiring (src/server/tutor-fns.ts).
+// Owns: who may chat with the AI tutor, what the model is told about a question, the daily reply cap, the stored threads and messages, the class tutor switch and student consent, and the pembahasan shown when the tutor can't answer. The second app module that reads question_key, and it reads it only when the student has no attempts left. Not here: the system prompt (src/server/tutor-prompt.ts), the API call (src/server/tutor-model.ts), or session wiring (src/server/tutor-fns.ts).
 
 import { type } from "arktype";
 import { and, asc, count, desc, eq, gte, max, sql } from "drizzle-orm";
@@ -10,6 +10,7 @@ import type { ClassId, QuestionId, TutorThreadId, UserId } from "#/db/ids";
 import { questionKey } from "#/db/question-key-schema";
 import { type QuestionKind, question, quizAttempt } from "#/db/quiz-schema";
 import { type TutorRole, tutorMessage, tutorThread } from "#/db/tutor-schema";
+import { formatDecimal } from "#/lib/decimal";
 import { startOfWibDay } from "#/lib/wib";
 import { type Conn, NOT_FOUND, OK, type Tx, fail, roleIn } from "#/server/class-access";
 import { contentOf, stepFor } from "#/server/modules";
@@ -69,14 +70,18 @@ function describeAnswer(
 	return value.map((id) => choiceText(choices, id)).join(", ");
 }
 
+// The model gets dot decimals, as the tested a6 prompt did. Students read commas ("3,6").
 function describeKey(
 	kind: QuestionKind,
 	choices: readonly Choice[] | null,
 	stored: unknown,
+	number: (value: number) => string = String,
 ): string {
 	const key = QUESTION_KINDS[kind].readKey(stored);
 	if (typeof key === "object" && !Array.isArray(key)) {
-		return key.tolerance === 0 ? String(key.value) : `${key.value} ± ${key.tolerance}`;
+		return key.tolerance === 0
+			? number(key.value)
+			: `${number(key.value)} ± ${number(key.tolerance)}`;
 	}
 	return describeAnswer(kind, choices, key);
 }
@@ -139,7 +144,13 @@ function choicesOf(row: Pick<typeof question.$inferSelect, "id" | "choices">) {
 
 // The student's own view of one tutor question: may they chat about it, and what the model is told.
 // Rebuilt on every call, because a later attempt can make the question right or close the quiz.
-async function tutorQuestionFor(conn: Conn, actor: UserId, questionId: QuestionId) {
+// The fallback skips consent: it sends nothing to Anthropic.
+async function tutorQuestionFor(
+	conn: Conn,
+	actor: UserId,
+	questionId: QuestionId,
+	{ needsConsent = true } = {},
+) {
 	const [found] = await conn
 		.select({ stepId: question.stepId, row: question })
 		.from(question)
@@ -161,7 +172,7 @@ async function tutorQuestionFor(conn: Conn, actor: UserId, questionId: QuestionI
 		.select({ consentAt: classMember.aiConsentAt })
 		.from(classMember)
 		.where(and(eq(classMember.classId, access.classId), eq(classMember.userId, actor)));
-	if (!member?.consentAt) return fail("no_consent");
+	if (needsConsent && !member?.consentAt) return fail("no_consent");
 
 	const attempts = await conn
 		.select({
@@ -258,6 +269,28 @@ export async function tutorChat(actor: UserId, questionId: QuestionId, now = new
 		messages: thread ? await turnsOf(db, thread.id) : [],
 		attemptsLeft: access.facts.attemptsLeft,
 		repliesLeft: Math.max(0, TUTOR_DAILY_REPLY_CAP - (await repliesToday(db, actor, now))),
+	} as const;
+}
+
+// What the sheet shows when the tutor can't answer: no API key, or replies that keep failing. With
+// attempts left that is only the count, so the student knows to try again. With none left it is the
+// official pembahasan, the same reveal the tutor would walk through. The server doesn't check that
+// the tutor really failed: with no attempts left the student may see the solution anyway
+// (docs/data-model.md), so tracking failures would guard nothing.
+export async function tutorFallback(actor: UserId, questionId: QuestionId) {
+	const access = await tutorQuestionFor(db, actor, questionId, { needsConsent: false });
+	if (!access.ok) return access;
+	const { kind, choices, attemptsLeft, reveal } = access.facts;
+	return {
+		ok: true,
+		attemptsLeft,
+		pembahasan: reveal
+			? {
+					correct: describeKey(kind, choices, reveal.correct, formatDecimal),
+					feedback: reveal.feedback,
+					solution: reveal.solution,
+				}
+			: null,
 	} as const;
 }
 
