@@ -130,7 +130,7 @@ Settled by Afief, with the reason where it isn't obvious:
 
 Add any new question here with the phase it blocks.
 
-- **Anthropic API key** in the VPS `.env.production`. Until then the tutor says "Tutor belum tersedia". Blocks phase 8 release.
+- **Anthropic API key** in the VPS `.env.production`. Phase 8 shipped without it (11 December 2026), so the live tutor says "Tutor belum tersedia" until the key is added and the app restarted. Blocks live tutor replies.
 
 - **Phase 2 checks.** Afief confirms that a test account survives a container rebuild, and that SSH to `remote-dev.afiefabd.com` still works through the tunnel. Blocks nothing.
 
