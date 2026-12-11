@@ -34,6 +34,7 @@ import {
 	sendTutorMessageFn,
 	setTutorConsentFn,
 	tutorChatQuery,
+	type tutorFallbackFn,
 	tutorFallbackQuery,
 	tutorStatusQuery,
 } from "#/server/tutor-fns";
@@ -55,6 +56,12 @@ const CHAT_REFUSED: Record<ChatRefusal, string> = {
 	// Answered by the consent step, never shown as a message.
 	no_consent: "",
 	not_wrong: "Soal ini sudah benar, jadi tidak perlu ditanyakan.",
+};
+
+const FALLBACK_REFUSED: Record<RefusalOf<typeof tutorFallbackFn>, string> = {
+	...CHAT_REFUSED,
+	// The server no longer counts the failures: a reply got through, or the app restarted.
+	tutor_working: "Coba kirim pertanyaanmu sekali lagi.",
 };
 
 const SEND_REFUSED: Record<ChatRefusal | RefusalOf<typeof sendTutorMessageFn>, string> = {
@@ -120,9 +127,9 @@ function TutorBody({
 	const [text, setText] = useState("");
 	// The student's turn while the model is answering. Nothing is stored until the reply lands.
 	const [sending, setSending] = useState<string | null>(null);
-	// A message the model didn't answer. It stays in the thread with a retry, and a second failure
-	// opens the fallback, so a flaky reply is a hiccup rather than a dead end.
-	const [failed, setFailed] = useState<{ text: string; times: number } | null>(null);
+	// A message that got no reply. It stays in the thread with a retry, so a flaky reply is a hiccup
+	// rather than a dead end. The server counts the failures and says when the fallback opens.
+	const [failed, setFailed] = useState<string | null>(null);
 	const scroll = useRef<HTMLDivElement>(null);
 
 	const refresh = () => queryClient.invalidateQueries({ queryKey: ["tutor"] });
@@ -142,8 +149,7 @@ function TutorBody({
 				setText(value);
 				setFailed(null);
 			} else {
-				// Failures in a row, whatever the wording: rephrasing doesn't help when the API is down.
-				setFailed((prev) => ({ text: value, times: (prev?.times ?? 0) + 1 }));
+				setFailed(value);
 			}
 		},
 		onSuccess: () => setFailed(null),
@@ -303,14 +309,14 @@ function TutorBody({
 				canAsk={slot === "ready"}
 				failed={
 					failed && !sending && slot === "ready"
-						? { ...failed, retry: () => send.mutate(failed.text), busy: send.isPending }
+						? { text: failed, retry: () => send.mutate(failed), busy: send.isPending }
 						: null
 				}
 			/>
 			{slot === "unavailable" ? (
 				<Fallback userId={userId} questionId={questionId} why="unavailable" afterThread />
 			) : null}
-			{slot === "ready" && !sending && failed && failed.times >= 2 ? (
+			{slot === "ready" && !sending && chat.data.failing ? (
 				<Fallback userId={userId} questionId={questionId} why="failed" afterThread />
 			) : null}
 		</Body>
@@ -362,7 +368,7 @@ function Thread({
 }: {
 	messages: readonly TutorChatMessage[];
 	pending: string | null;
-	failed: { text: string; times: number; retry: () => void; busy: boolean } | null;
+	failed: { text: string; retry: () => void; busy: boolean } | null;
 	// False when nothing can be sent, so the empty chat doesn't invite a question.
 	canAsk: boolean;
 }) {
@@ -387,9 +393,7 @@ function Thread({
 			) : null}
 			{failed ? (
 				<Turn tutor={false} text={failed.text}>
-					<span className="text-xs text-destructive">
-						{failed.times > 1 ? `Gagal terkirim ${failed.times} kali` : "Gagal terkirim"}
-					</span>
+					<span className="text-xs text-destructive">Gagal terkirim</span>
 					<Button
 						type="button"
 						variant="ghost"
@@ -462,7 +466,9 @@ function Fallback({
 	if (fallback.isError || !fallback.data) {
 		return <p className="text-sm text-destructive">Pembahasan tidak bisa dibuka. Coba lagi.</p>;
 	}
-	if (!fallback.data.ok) return <p className="text-sm">{CHAT_REFUSED[fallback.data.reason]}</p>;
+	if (!fallback.data.ok) {
+		return <p className="text-sm">{FALLBACK_REFUSED[fallback.data.reason]}</p>;
+	}
 
 	const { attemptsLeft, pembahasan } = fallback.data;
 	if (!pembahasan) {
