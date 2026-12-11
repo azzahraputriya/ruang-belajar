@@ -121,6 +121,8 @@ Settled by Afief, with the reason where it isn't obvious:
 - **Assignment screens.** Mock A for students, one sheet with the prompt, answer, files, and the teacher's comment above the answer. Mock B's class-wide "Perlu dinilai" queue for teachers (Afief, 07 November 2026).
 - **Tutor screens.** Mock B, a side sheet like the assignment and discussion sheets, picked by Claude while Afief was away (11 December 2026). Afief can still swap it.
 - **Onboarding.** Mock A, a welcome page that asks "Saya mengajar" or "Saya belajar" and shows the username to share, picked by Claude while Afief was away (11 December 2026).
+- **Tutor consent text.** The wording in `src/components/tutor-sheet.tsx` (`Consent`) is approved as written (Afief, 11 December 2026).
+- **The tutor sees the key once attempts run out.** It then walks through the official solution, as the tested a6 prompt does. A teacher who later raises `maxAttempts` should expect that student to have seen the answer (Afief, 11 December 2026).
 - **Tutor cost limits.** 30 tutor replies per student per WIB day, and only the latest 12 turns of a chat go to the model.
 - **Discussion and announcement screens.** Mock C for discussions: a student answers first, enforced by the server, then sees classmates' answers below their own. Teachers read it student by student, like the Kiriman tab. Mock A for announcements: their own page, linked at the top of the syllabus (Afief, 09 November 2026).
 
@@ -128,8 +130,6 @@ Settled by Afief, with the reason where it isn't obvious:
 
 Add any new question here with the phase it blocks.
 
-- **Tutor consent text.** Draft in `src/components/tutor-sheet.tsx` (`Consent`). Afief approves the wording before release. Blocks phase 8 release.
-- **The tutor sees the key once attempts run out.** It then walks through the official solution, as the tested a6 prompt does. A teacher who later raises `maxAttempts` should expect that student to have seen the answer. Afief confirms. Blocks phase 8 release.
 - **Anthropic API key** in the VPS `.env.production`. Until then the tutor says "Tutor belum tersedia". Blocks phase 8 release.
 
 - **Phase 2 checks.** Afief confirms that a test account survives a container rebuild, and that SSH to `remote-dev.afiefabd.com` still works through the tunnel. Blocks nothing.

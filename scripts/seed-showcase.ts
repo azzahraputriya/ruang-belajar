@@ -23,7 +23,12 @@ import {
 	saveDraft,
 	submit,
 } from "#/server/submissions";
-import { setTutorConsent } from "#/server/tutor";
+import {
+	TutorMessageInput,
+	type TutorModel,
+	sendTutorMessage,
+	setTutorConsent,
+} from "#/server/tutor";
 
 if (!(process.env.DATABASE_URL ?? "").endsWith("/ruang_showcase")) {
 	throw new Error("Point DATABASE_URL at the ruang_showcase database.");
@@ -213,6 +218,32 @@ async function main() {
 		await submitAttempt(s.bunga, kuis, { [qBola]: answer, [qSatuan]: "b", [qIsian]: "gaya" });
 	}
 	await setTutorConsent(s.adit, classId, true);
+
+	// A stored chat the teacher can read even when the live site has no API key or the call fails.
+	// Fajar, not Bunga: Bunga's consent and chat are shown live in the demo.
+	const replies = [
+		"Kita mulai dari rumusnya. Impuls ditulis I = F × Δt. Menurutmu, F × Δt sama dengan perubahan besaran apa pada benda?",
+		"Belum tepat. Ingat hukum Newton kedua: F = Δp / Δt. Kalau kedua ruas dikali Δt, F × Δt sama dengan apa?",
+		"Langkah itu tepat. Sekarang, p itu lambang besaran apa?",
+		"Kalau begitu, coba jawab ulang soal itu di LMS. Kamu masih punya dua percobaan.",
+	];
+	const scripted: TutorModel = async () => ({
+		text: replies.shift() ?? "",
+		inputTokens: 0,
+		outputTokens: 0,
+	});
+	await setTutorConsent(s.fajar, classId, true);
+	for (const text of [
+		'Kenapa jawabanku "gaya" salah?',
+		"Perubahan gaya?",
+		"Jadi F × Δt sama dengan Δp?",
+		"p itu momentum. Jadi aku jawab ulang ya?",
+	]) {
+		ok(
+			await sendTutorMessage(s.fajar, qIsian, TutorMessageInput.assert(text), scripted),
+			"tutor turn",
+		);
+	}
 
 	const hand = async (who: string, text: string, file?: string) => {
 		ok(await saveDraft(s[who], tugas, DraftInput.assert({ text })), "draft");
