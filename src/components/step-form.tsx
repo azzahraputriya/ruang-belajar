@@ -12,7 +12,7 @@ import {
 	comparableStep,
 } from "#/components/editor-parts";
 import { DiscussionTab, livePostCount } from "#/components/discussion-tab";
-import { FormField } from "#/components/form-field";
+import { LineField } from "#/components/form-field";
 import { QuizEditor } from "#/components/quiz-editor";
 import { StepArticle } from "#/components/step-reader";
 import { SubmissionsTab, waitingOn } from "#/components/submissions-tab";
@@ -137,7 +137,7 @@ export function StepForm<K extends StepKind>(props: StepFormProps<K>) {
 					value="tulis"
 					className="mx-auto grid w-full max-w-3xl gap-5 px-4 pt-3 pb-8 md:px-8"
 				>
-					<FormField
+					<LineField
 						id="title"
 						label="Judul"
 						placeholder={STEP_KIND_UI[kind].label}
@@ -145,7 +145,7 @@ export function StepForm<K extends StepKind>(props: StepFormProps<K>) {
 						autoComplete="off"
 						error={errors.title}
 						value={draft.title}
-						onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+						onValueChange={(title) => setDraft({ ...draft, title })}
 					/>
 					<StepFields
 						kind={kind}

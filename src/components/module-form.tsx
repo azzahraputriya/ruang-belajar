@@ -10,7 +10,7 @@ import {
 	MoveButtons,
 	UnsavedChangesGuard,
 } from "#/components/editor-parts";
-import { FormField } from "#/components/form-field";
+import { FormField, LineField } from "#/components/form-field";
 import type { FieldErrors } from "#/components/step-kinds-ui";
 import type { ClassId, ModuleId } from "#/db/ids";
 import { fromWibInput, toWibInput } from "#/lib/wib";
@@ -100,7 +100,7 @@ function ModuleForm({ heading, initial, onSave, actions, actionError }: ModuleFo
 				actions={actions}
 				left={<h2 className="px-1 font-medium">{heading}</h2>}
 			/>
-			<FormField
+			<LineField
 				id="title"
 				label="Judul"
 				placeholder="Gerak lurus"
@@ -108,7 +108,7 @@ function ModuleForm({ heading, initial, onSave, actions, actionError }: ModuleFo
 				autoComplete="off"
 				error={errors.title}
 				value={draft.title}
-				onChange={set("title")}
+				onValueChange={(title) => setDraft({ ...draft, title })}
 			/>
 			<div className="grid gap-5 sm:grid-cols-2">
 				<FormField

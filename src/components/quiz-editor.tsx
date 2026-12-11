@@ -18,6 +18,7 @@ import {
 	keyText,
 	letter,
 } from "#/components/question-kinds-ui";
+import { LineTextarea } from "#/components/form-field";
 import { QuizTaking } from "#/components/quiz-taker";
 import {
 	type ContentOf,
@@ -298,22 +299,14 @@ function KeyEditor({
 			<span className="mt-1.5 w-4 shrink-0 text-center text-xs text-muted-foreground">
 				{letter(i)}
 			</span>
-			{/* Grows with the text, so a long choice stays readable. A choice is one line, so Enter saves
-			the question as it did when this was an input, and pasted line breaks become spaces. */}
-			<Textarea
+			<LineTextarea
 				id={i === 0 ? "q-choices" : undefined}
 				aria-label={`Pilihan ${letter(i)}`}
 				autoComplete="off"
 				maxLength={2000}
-				rows={1}
 				value={c.text}
-				onChange={(e) => setChoice(c.id, e.target.value.replace(/\r?\n/g, " "))}
-				onKeyDown={(e) => {
-					if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-					e.preventDefault();
-					e.currentTarget.form?.requestSubmit();
-				}}
-				className="min-h-7 min-w-0 flex-1 resize-none py-1"
+				onValueChange={(text) => setChoice(c.id, text)}
+				className="min-h-7 min-w-0 flex-1"
 				{...(i === 0 ? invalidProps("q-choices", errors) : {})}
 			/>
 			<Button
@@ -550,7 +543,7 @@ export function QuizEditor(props: QuizEditorProps) {
 					/>
 					{/* Its own row: beside the tabs and actions it wraps once "Belum disimpan" shows. */}
 					<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-						<Input
+						<LineTextarea
 							id="title"
 							name="title"
 							aria-label="Judul"
@@ -558,8 +551,8 @@ export function QuizEditor(props: QuizEditorProps) {
 							maxLength={200}
 							autoComplete="off"
 							value={draft.title}
-							onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-							className="h-8 min-w-0 flex-[1_1_16rem] font-medium"
+							onValueChange={(title) => setDraft({ ...draft, title })}
+							className="min-w-0 flex-[1_1_16rem] font-medium"
 							{...invalidProps("title", stepErrors)}
 						/>
 						<QuizSettingsFields

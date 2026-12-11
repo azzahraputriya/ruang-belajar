@@ -1,6 +1,7 @@
 // Owns: the small pieces the student's submission sheet and the teacher's grading pane share (file rows, the lateness mark, the rubric line, the return comment, the grade result, sizes). Not here: the screens that use them (src/components/submission-sheet.tsx, src/components/submission-pane.tsx).
 
 import { CircleAlert, Download, Paperclip, X } from "lucide-react";
+import { Fold } from "#/components/fold";
 import { Button } from "#/components/ui/button";
 import type { Rubric } from "#/server/step-kinds";
 import type { SubmissionView } from "#/server/submissions";
@@ -72,7 +73,9 @@ export function ReturnNote({ comment, at }: { comment: string; at: Date | null }
 				<CircleAlert aria-hidden="true" className="size-4" /> Dikembalikan
 				{at ? ` · ${formatDayTime(at)}` : null}
 			</p>
-			<p className="text-sm whitespace-pre-wrap wrap-anywhere">{comment}</p>
+			<Fold>
+				<p className="text-sm whitespace-pre-wrap wrap-anywhere">{comment}</p>
+			</Fold>
 		</div>
 	);
 }
@@ -169,7 +172,11 @@ export function GradeResult({
 			{submission.comment ? (
 				<>
 					<p className="mt-4 text-xs text-muted-foreground">Komentar guru</p>
-					<p className="mt-1 text-sm whitespace-pre-wrap wrap-anywhere">{submission.comment}</p>
+					<div className="mt-1">
+						<Fold>
+							<p className="text-sm whitespace-pre-wrap wrap-anywhere">{submission.comment}</p>
+						</Fold>
+					</div>
 				</>
 			) : null}
 		</section>
