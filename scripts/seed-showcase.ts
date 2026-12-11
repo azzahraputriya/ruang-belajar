@@ -1,8 +1,9 @@
-// Owns: a small, realistic class for demo screenshots and rehearsals: one teacher, eight students, three chapters on impulse and momentum, and work in every state. Run against a throwaway database only: DATABASE_URL=…/ruang_showcase UPLOAD_DIR=/tmp/ruang-showcase-uploads pnpm dlx tsx scripts/seed-showcase.ts
+// Owns: a small, realistic class for demo screenshots and rehearsals: one teacher, eight students, three chapters on impulse and momentum, and work in every state. Not here: tests and their fixtures. Throwaway database: DATABASE_URL=…/ruang_showcase UPLOAD_DIR=/tmp/ruang-showcase-uploads pnpm dlx tsx scripts/seed-showcase.ts. Live site, once: see docs/deploy.md.
 
 /* oxlint-disable no-await-in-loop -- Order matters here: positions, attempt numbers, and post times follow the order of the calls. */
 
 import { eq } from "drizzle-orm";
+import { user as userTable } from "#/db/auth-schema.gen";
 import { classTable } from "#/db/class-schema";
 import { db } from "#/db/client";
 import { type ModuleId, type StepId, UserId } from "#/db/ids";
@@ -30,14 +31,22 @@ import {
 	setTutorConsent,
 } from "#/server/tutor";
 
-if (!(process.env.DATABASE_URL ?? "").endsWith("/ruang_showcase")) {
-	throw new Error("Point DATABASE_URL at the ruang_showcase database.");
-}
-if (!process.env.UPLOAD_DIR?.startsWith("/tmp/")) {
-	throw new Error("Point UPLOAD_DIR at a folder under /tmp.");
+// The live site is public, so it opts in by name and brings its own password.
+const live = process.env.SEED_LIVE === "lms.afiefabd.com";
+if (live) {
+	if ((process.env.SEED_PASSWORD ?? "").length < 10) {
+		throw new Error("Set SEED_PASSWORD to 10 or more characters for the live site.");
+	}
+} else {
+	if (!(process.env.DATABASE_URL ?? "").endsWith("/ruang_showcase")) {
+		throw new Error("Point DATABASE_URL at the ruang_showcase database.");
+	}
+	if (!process.env.UPLOAD_DIR?.startsWith("/tmp/")) {
+		throw new Error("Point UPLOAD_DIR at a folder under /tmp.");
+	}
 }
 
-const PASSWORD = "demo12345";
+const PASSWORD = live ? (process.env.SEED_PASSWORD ?? "") : "demo12345";
 const DAY = 24 * 60 * 60 * 1000;
 const now = Date.now();
 
@@ -88,6 +97,9 @@ const read = async (who: UserId, id: StepId) => {
 };
 
 async function main() {
+	// Signing up the same usernames twice fails halfway, leaving a half-seeded class behind.
+	const [taken] = await db.select().from(userTable).where(eq(userTable.username, "bu.rina"));
+	if (taken) throw new Error("bu.rina already exists. This database is already seeded.");
 	const guru = await user("bu.rina", "Rina Wulandari");
 	const names = [
 		["adit", "Aditya Pratama"],
@@ -332,7 +344,7 @@ async function main() {
 	);
 
 	process.stdout.write(
-		`Seeded. Teacher bu.rina, students adit…hana, new user rafi. Password ${PASSWORD}.\n`,
+		`Seeded. Teacher bu.rina, students adit…hana, new user rafi.${live ? "" : ` Password ${PASSWORD}.`}\n`,
 	);
 	await db.$client.end();
 }

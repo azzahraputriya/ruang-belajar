@@ -55,6 +55,18 @@ git pull
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 ```
 
+## Demo class on the live site
+
+`scripts/seed-showcase.ts` adds the demo class (teacher `bu.rina`, students `adit` to `hana`, new user `rafi`). It refuses to run twice. The prod image has no `src/`, so run it once from this checkout, after `pnpm install`, in a throwaway container on the prod network. Postgres stays without a host port, and uploads land in the prod volume.
+
+```bash
+SEED_PASSWORD='<shared password>' docker run --rm --user 1000:1000 -e HOME=/tmp \
+  --network ruang-belajar-prod_default --env-file .env.production \
+  -e SEED_LIVE=lms.afiefabd.com -e SEED_PASSWORD -e UPLOAD_DIR=/app/data/uploads \
+  -v ruang-belajar-prod_uploads:/app/data/uploads -v "$PWD":/repo:ro -w /repo \
+  node:26-slim npx -y tsx scripts/seed-showcase.ts
+```
+
 ## Logs and status
 
 ```bash
