@@ -5,8 +5,9 @@ import type * as React from "react";
 import { cn } from "#/lib/utils";
 
 // Height, not a line count: the text may be several markdown paragraphs, and line-clamp only
-// counts lines inside one block.
-const FOLDED = "max-h-48 overflow-hidden";
+// counts lines inside one block. Clip, not hidden: a hidden box scrolls itself when a link below
+// the fold takes focus, and the top of the text would slide away.
+const FOLDED = "max-h-48 overflow-clip";
 
 export function Fold({ children, className }: { children: React.ReactNode; className?: string }) {
 	const id = useId();
@@ -15,18 +16,22 @@ export function Fold({ children, className }: { children: React.ReactNode; class
 	const [long, setLong] = useState(false);
 
 	// Measured, not guessed from length: a short text can still run long on a narrow phone. The
-	// text is watched too, because it can grow while the box stays at its folded height.
+	// inner box is watched too, because the text can grow while the outer box stays folded.
 	useEffect(() => {
 		const el = box.current;
-		const observer = new ResizeObserver(() => {
-			if (el) setLong(el.scrollHeight > el.clientHeight + 1);
-		});
-		if (el) {
-			observer.observe(el);
-			for (const child of el.children) observer.observe(child);
-		}
+		const inner = el?.firstElementChild;
+		if (!el || !inner) return undefined;
+		const observer = new ResizeObserver(() => setLong(el.scrollHeight > el.clientHeight + 1));
+		observer.observe(el);
+		observer.observe(inner);
 		return () => observer.disconnect();
 	}, []);
+
+	const toggle = () => {
+		setOpen(!open);
+		// Folding a post the reader scrolled through would leave them far below it.
+		if (open) box.current?.scrollIntoView({ block: "nearest" });
+	};
 
 	return (
 		<div className="grid grid-cols-1 justify-items-start gap-1">
@@ -34,15 +39,18 @@ export function Fold({ children, className }: { children: React.ReactNode; class
 				id={id}
 				ref={box}
 				className={cn("w-full", !open && FOLDED, !open && long && "mask-b-from-60%", className)}
+				onFocus={() => {
+					if (long) setOpen(true);
+				}}
 			>
-				{children}
+				<div>{children}</div>
 			</div>
 			{long || open ? (
 				<button
 					type="button"
 					aria-expanded={open}
 					aria-controls={id}
-					onClick={() => setOpen(!open)}
+					onClick={toggle}
 					className="text-xs font-medium text-primary underline-offset-4 hover:underline"
 				>
 					{open ? "Ringkas" : "Selengkapnya"}

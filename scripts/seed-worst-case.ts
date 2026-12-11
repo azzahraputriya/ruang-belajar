@@ -445,16 +445,21 @@ async function main() {
 		"post",
 	).postId;
 	await createPost(ids[1], discussion, PostInput.assert({ body: "Setuju." }));
+	// Students post before they may reply, so each replier posts first.
 	for (let i = 2; i < 14; i++) {
-		await reply(
-			ids[i],
-			first,
-			PostInput.assert({
-				body:
-					i % 2
-						? "Ya."
-						: `Tambahan dari saya: panjang gelombang biru sekitar 450 nm. ${"Lebih pendek dari merah. ".repeat(6)}`,
-			}),
+		ok(await createPost(ids[i], discussion, PostInput.assert({ body: `Pendapat ${i}.` })), "post");
+		ok(
+			await reply(
+				ids[i],
+				first,
+				PostInput.assert({
+					body:
+						i % 2
+							? "Ya."
+							: `Tambahan dari saya: panjang gelombang biru sekitar 450 nm. ${"Lebih pendek dari merah. ".repeat(6)}`,
+				}),
+			),
+			"reply",
 		);
 	}
 
