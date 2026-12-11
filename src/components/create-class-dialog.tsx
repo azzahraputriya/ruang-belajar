@@ -74,8 +74,10 @@ export function CreateClassDialog({ trigger }: { trigger: React.ReactElement }) 
 			<DialogContent showCloseButton={false} aria-describedby={undefined}>
 				<DialogTitle>Buat kelas</DialogTitle>
 				<form method="post" className="grid gap-4" noValidate onSubmit={onSubmit}>
+					{/* Own ids: this dialog opens over editors that already have #title. */}
 					<FormField
-						id="title"
+						id="class-title"
+						name="title"
 						label="Nama kelas"
 						placeholder="Fisika XI IPA 2"
 						maxLength={100}
@@ -83,7 +85,8 @@ export function CreateClassDialog({ trigger }: { trigger: React.ReactElement }) 
 						error={fieldErrors.title}
 					/>
 					<FormField
-						id="subject"
+						id="class-subject"
+						name="subject"
 						label="Mata pelajaran"
 						placeholder="Fisika"
 						maxLength={60}
