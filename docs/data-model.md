@@ -103,7 +103,7 @@ Quiz questions are auto-graded only: single choice, multiple choice, number, sho
 
 - While attempts remain, a student sees only which questions they got right. Never the correct answer, the feedback, or the solution.
 - After they pass, they see the correct answer, feedback, and solution of every question.
-- Running out of attempts reveals nothing in the quiz screens. Their status becomes "needs help", and the teacher or the AI tutor helps. With no attempts left the tutor may walk through the official solution. When the tutor can't answer (no API key, or a reply that failed twice), its sheet shows that solution, the correct answer, and the feedback instead. The server hands these to any student with no attempts left, whether or not the tutor failed. Either way, a teacher who then raises `maxAttempts` should expect that student to have seen it.
+- Running out of attempts reveals nothing in the quiz screens. Their status becomes "needs help", and the teacher or the AI tutor helps. With no attempts left the tutor may walk through the official solution. When the tutor can't answer (no API key, or a reply that failed twice), its sheet shows that solution, the correct answer, and the feedback instead. While the tutor works, the server refuses this until two replies in a row have failed, so a student talks the solution through instead of skipping to it. Either way, a teacher who then raises `maxAttempts` should expect that student to have seen it.
 
 ## Status is computed, not stored
 

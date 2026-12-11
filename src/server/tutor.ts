@@ -1,4 +1,4 @@
-// Owns: who may chat with the AI tutor, what the model is told about a question, the daily reply cap, the stored threads and messages, the class tutor switch and student consent, and the pembahasan shown when the tutor can't answer. The second app module that reads question_key, and it reads it only when the student has no attempts left. Not here: the system prompt (src/server/tutor-prompt.ts), the API call (src/server/tutor-model.ts), or session wiring (src/server/tutor-fns.ts).
+// Owns: who may chat with the AI tutor, what the model is told about a question, the daily reply cap, the stored threads and messages, the class tutor switch and student consent, and the pembahasan shown when the tutor can't answer, with the failed model calls that open it. The second app module that reads question_key, and it reads it only when the student has no attempts left. Not here: the system prompt (src/server/tutor-prompt.ts), the API call (src/server/tutor-model.ts), or session wiring (src/server/tutor-fns.ts).
 
 import { type } from "arktype";
 import { and, asc, count, desc, eq, gte, max, sql } from "drizzle-orm";
@@ -269,18 +269,50 @@ export async function tutorChat(actor: UserId, questionId: QuestionId, now = new
 		messages: thread ? await turnsOf(db, thread.id) : [],
 		attemptsLeft: access.facts.attemptsLeft,
 		repliesLeft: Math.max(0, TUTOR_DAILY_REPLY_CAP - (await repliesToday(db, actor, now))),
+		// The sheet opens the fallback from this, so a reopened sheet keeps it.
+		failing: tutorKeepsFailing(actor, questionId, now),
 	} as const;
+}
+
+// Model calls that failed in a row, per student and question. A working tutor should walk the
+// student through the solution, so the fallback opens only after this many. Kept in memory for the
+// same reason as sendsInFlight: one server process. A restart forgets them, which only means
+// failing twice more.
+const FAILURES_FOR_FALLBACK = 2;
+const FAILURE_WINDOW_MS = 15 * 60_000;
+const failedSends = new Map<string, { times: number; last: number }>();
+const failureKey = (actor: UserId, questionId: QuestionId) => `${actor}:${questionId}`;
+const isStale = (failed: { last: number }, now: Date) =>
+	now.getTime() - failed.last >= FAILURE_WINDOW_MS;
+
+function recordFailure(key: string, now: Date) {
+	for (const [other, failed] of failedSends) if (isStale(failed, now)) failedSends.delete(other);
+	const before = failedSends.get(key);
+	failedSends.set(key, { times: (before?.times ?? 0) + 1, last: now.getTime() });
+}
+
+function tutorKeepsFailing(actor: UserId, questionId: QuestionId, now: Date) {
+	const failed = failedSends.get(failureKey(actor, questionId));
+	return failed !== undefined && !isStale(failed, now) && failed.times >= FAILURES_FOR_FALLBACK;
 }
 
 // What the sheet shows when the tutor can't answer: no API key, or replies that keep failing. With
 // attempts left that is only the count, so the student knows to try again. With none left it is the
-// official pembahasan, the same reveal the tutor would walk through. The server doesn't check that
-// the tutor really failed: with no attempts left the student may see the solution anyway
-// (docs/data-model.md), so tracking failures would guard nothing.
-export async function tutorFallback(actor: UserId, questionId: QuestionId) {
+// official pembahasan, the same reveal the tutor would walk through (docs/data-model.md). While the
+// tutor works the pembahasan is refused, so it isn't one click away from a student who should be
+// talking it through. The next steps reveal nothing, so they are never refused.
+export async function tutorFallback(
+	actor: UserId,
+	questionId: QuestionId,
+	modelAvailable: boolean,
+	now = new Date(),
+) {
 	const access = await tutorQuestionFor(db, actor, questionId, { needsConsent: false });
 	if (!access.ok) return access;
 	const { kind, choices, attemptsLeft, reveal } = access.facts;
+	if (modelAvailable && attemptsLeft === 0 && !tutorKeepsFailing(actor, questionId, now)) {
+		return fail("tutor_working");
+	}
 	return {
 		ok: true,
 		attemptsLeft,
@@ -340,12 +372,20 @@ async function sendNow(
 		.from(tutorThread)
 		.where(and(eq(tutorThread.studentId, actor), eq(tutorThread.questionId, questionId)));
 	const history = existing ? await turnsOf(db, existing.id) : [];
-	const reply = await model(
-		buildTutorInput(access.facts, [
-			...history.map((turn) => ({ role: turn.role, text: turn.text })),
-			{ role: "student", text },
-		]),
-	);
+	const key = failureKey(actor, questionId);
+	let reply: TutorReply;
+	try {
+		reply = await model(
+			buildTutorInput(access.facts, [
+				...history.map((turn) => ({ role: turn.role, text: turn.text })),
+				{ role: "student", text },
+			]),
+		);
+	} catch (error) {
+		recordFailure(key, now);
+		throw error;
+	}
+	failedSends.delete(key);
 
 	return db.transaction(async (tx) => {
 		// One student at a time, so two sends at 29 replies can't both pass the cap.

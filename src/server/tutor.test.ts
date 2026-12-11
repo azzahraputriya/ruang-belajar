@@ -472,13 +472,13 @@ describe("reading chats", () => {
 describe("the fallback when the tutor can't answer", () => {
 	it("keeps the pembahasan back while attempts remain", async () => {
 		const { siswa, pilihanId } = await tutorReady();
-		const result = await tutorFallback(siswa, pilihanId);
+		const result = await tutorFallback(siswa, pilihanId, false);
 		expect(result).toEqual({ ok: true, attemptsLeft: 2, pembahasan: null });
 	});
 
 	it("shows the answer, the solution, and the feedback once the attempts run out", async () => {
 		const { siswa, pilihanId } = await tutorReady(1);
-		expect(await tutorFallback(siswa, pilihanId)).toEqual({
+		expect(await tutorFallback(siswa, pilihanId, false)).toEqual({
 			ok: true,
 			attemptsLeft: 0,
 			pembahasan: { correct: "b. 2 N", feedback: FEEDBACK, solution: SOLUTION },
@@ -488,16 +488,71 @@ describe("the fallback when the tutor can't answer", () => {
 	it("needs no consent, since nothing goes to Anthropic", async () => {
 		const { siswa, classId, pilihanId } = await tutorReady(1);
 		await setTutorConsent(siswa, classId, false);
-		expect(await tutorFallback(siswa, pilihanId)).toMatchObject({ ok: true, attemptsLeft: 0 });
+		expect(await tutorFallback(siswa, pilihanId, false)).toMatchObject({
+			ok: true,
+			attemptsLeft: 0,
+		});
+	});
+
+	it("is refused while the tutor works, until two replies in a row fail", async () => {
+		const { siswa, pilihanId } = await tutorReady(1);
+		const working = fakeModel();
+		expect(await tutorFallback(siswa, pilihanId, true)).toMatchObject({
+			ok: false,
+			reason: "tutor_working",
+		});
+		await expect(sendTutorMessage(siswa, pilihanId, "Bingung", brokenModel)).rejects.toThrow();
+		expect(await tutorFallback(siswa, pilihanId, true)).toMatchObject({ ok: false });
+		expect(await tutorChat(siswa, pilihanId)).toMatchObject({ ok: true, failing: false });
+		await expect(sendTutorMessage(siswa, pilihanId, "Bingung lagi", brokenModel)).rejects.toThrow();
+		expect(await tutorChat(siswa, pilihanId)).toMatchObject({ ok: true, failing: true });
+		expect(await tutorFallback(siswa, pilihanId, true)).toMatchObject({ ok: true });
+		// A reply that lands closes it again.
+		await sendOk(siswa, pilihanId, working.model);
+		expect(await tutorFallback(siswa, pilihanId, true)).toMatchObject({
+			ok: false,
+			reason: "tutor_working",
+		});
+	});
+
+	it("always gives the next steps while attempts remain, since they reveal nothing", async () => {
+		const { siswa, pilihanId } = await tutorReady();
+		expect(await tutorFallback(siswa, pilihanId, true)).toEqual({
+			ok: true,
+			attemptsLeft: 2,
+			pembahasan: null,
+		});
+	});
+
+	it("forgets failures after a while", async () => {
+		const { siswa, pilihanId } = await tutorReady(1);
+		const then = new Date("2026-12-11T03:00:00Z");
+		const later = new Date(then.getTime() + 16 * 60_000);
+		await expect(sendTutorMessage(siswa, pilihanId, "Satu", brokenModel, then)).rejects.toThrow();
+		await expect(sendTutorMessage(siswa, pilihanId, "Dua", brokenModel, then)).rejects.toThrow();
+		expect(await tutorFallback(siswa, pilihanId, true, then)).toMatchObject({ ok: true });
+		expect(await tutorFallback(siswa, pilihanId, true, later)).toMatchObject({ ok: false });
 	});
 
 	it("follows the same access rules as the chat", async () => {
 		const { guru, siswa, orang, lain, classId, pilihanId } = await tutorReady(1);
-		expect(await tutorFallback(orang, pilihanId)).toMatchObject({ ok: false, reason: "not_found" });
-		expect(await tutorFallback(guru, pilihanId)).toMatchObject({ ok: false, reason: "forbidden" });
-		expect(await tutorFallback(lain, pilihanId)).toMatchObject({ ok: false, reason: "not_wrong" });
+		expect(await tutorFallback(orang, pilihanId, false)).toMatchObject({
+			ok: false,
+			reason: "not_found",
+		});
+		expect(await tutorFallback(guru, pilihanId, false)).toMatchObject({
+			ok: false,
+			reason: "forbidden",
+		});
+		expect(await tutorFallback(lain, pilihanId, false)).toMatchObject({
+			ok: false,
+			reason: "not_wrong",
+		});
 		await setTutorEnabled(guru, classId, false);
-		expect(await tutorFallback(siswa, pilihanId)).toMatchObject({ ok: false, reason: "tutor_off" });
+		expect(await tutorFallback(siswa, pilihanId, false)).toMatchObject({
+			ok: false,
+			reason: "tutor_off",
+		});
 	});
 });
 

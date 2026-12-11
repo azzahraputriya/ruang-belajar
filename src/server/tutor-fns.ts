@@ -43,7 +43,9 @@ export const tutorChatFn = createServerFn()
 
 export const tutorFallbackFn = createServerFn()
 	.validator(ForQuestion)
-	.handler(async ({ data }) => tutorFallback(await requireActor(), data.questionId));
+	.handler(async ({ data }) =>
+		tutorFallback(await requireActor(), data.questionId, claudeTutor() !== null),
+	);
 
 // `text` sits under its own key, because TutorMessageInput trims (a morph) and ArkType's merge only takes plain objects.
 export const sendTutorMessageFn = createServerFn({ method: "POST" })
