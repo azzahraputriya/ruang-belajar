@@ -14,6 +14,7 @@ import {
 	setTutorConsent,
 	setTutorEnabled,
 	tutorChat,
+	tutorFallback,
 	tutorStatus,
 	tutorThreadMessages,
 } from "#/server/tutor";
@@ -39,6 +40,10 @@ export const setTutorConsentFn = createServerFn({ method: "POST" })
 export const tutorChatFn = createServerFn()
 	.validator(ForQuestion)
 	.handler(async ({ data }) => tutorChat(await requireActor(), data.questionId));
+
+export const tutorFallbackFn = createServerFn()
+	.validator(ForQuestion)
+	.handler(async ({ data }) => tutorFallback(await requireActor(), data.questionId));
 
 // `text` sits under its own key, because TutorMessageInput trims (a morph) and ArkType's merge only takes plain objects.
 export const sendTutorMessageFn = createServerFn({ method: "POST" })
@@ -79,6 +84,14 @@ export const tutorChatQuery = (userId: string, questionId: QuestionId, enabled: 
 	});
 export type TutorChat = Extract<Awaited<ReturnType<typeof tutorChat>>, { ok: true }>;
 export type TutorChatMessage = TutorChat["messages"][number];
+
+// Students only, like the chat. A refusal is read by the sheet, as with tutorChatQuery.
+export const tutorFallbackQuery = (userId: string, questionId: QuestionId) =>
+	queryOptions({
+		queryKey: ["tutor", userId, questionId, "fallback"],
+		retry,
+		queryFn: () => tutorFallbackFn({ data: { questionId } }),
+	});
 
 // Teachers only. Students get "forbidden", so the screens enable this for teachers.
 export const classTutorThreadsQuery = (userId: string, classId: ClassId, enabled: boolean) =>

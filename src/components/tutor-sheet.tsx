@@ -1,7 +1,7 @@
-// Owns: the student's AI tutor side sheet: the "Tanya tutor" entry on a wrong result row, the consent step, the chat with its composer, the pending, error, daily-limit and unavailable states, and withdrawing consent. Not here: the result list that opens it (src/components/quiz-taker.tsx), the teacher's switch and reading (src/components/tutor-tab.tsx), or tutor rules (src/server/tutor.ts).
+// Owns: the student's AI tutor side sheet: the "Tanya tutor" entry on a wrong result row, the consent step, the chat with its composer, the pending, error and daily-limit states, the fallback when the tutor can't answer (no API key, or a reply that failed twice), and withdrawing consent. Not here: the result list that opens it (src/components/quiz-taker.tsx), the teacher's switch and reading (src/components/tutor-tab.tsx), or tutor rules (src/server/tutor.ts).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send } from "lucide-react";
+import { MessageCircle, RotateCcw, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
 	AlertDialog,
@@ -26,7 +26,7 @@ import {
 	SheetTrigger,
 } from "#/components/ui/sheet";
 import type { ClassId, QuestionId } from "#/db/ids";
-import { type RefusalOf, refusalMessage } from "#/lib/refused";
+import { type RefusalOf, Refused, refusalMessage } from "#/lib/refused";
 import { orThrow } from "#/server/module-fns";
 import {
 	type TutorChatMessage,
@@ -34,6 +34,7 @@ import {
 	sendTutorMessageFn,
 	setTutorConsentFn,
 	tutorChatQuery,
+	tutorFallbackQuery,
 	tutorStatusQuery,
 } from "#/server/tutor-fns";
 
@@ -119,6 +120,9 @@ function TutorBody({
 	const [text, setText] = useState("");
 	// The student's turn while the model is answering. Nothing is stored until the reply lands.
 	const [sending, setSending] = useState<string | null>(null);
+	// A message the model didn't answer. It stays in the thread with a retry, and a second failure
+	// opens the fallback, so a flaky reply is a hiccup rather than a dead end.
+	const [failed, setFailed] = useState<{ text: string; times: number } | null>(null);
 	const scroll = useRef<HTMLDivElement>(null);
 
 	const refresh = () => queryClient.invalidateQueries({ queryKey: ["tutor"] });
@@ -130,11 +134,19 @@ function TutorBody({
 			setSending(value);
 			setText("");
 		},
-		// The send stored nothing, so the message goes back in the box for another try.
-		onError: (_error, value) => {
+		// The send stored nothing. A refusal puts the message back in the box, since retrying the same
+		// send would be refused again. A failed call keeps it in the thread for a retry.
+		onError: (error, value) => {
 			setSending(null);
-			setText(value);
+			if (error instanceof Refused) {
+				setText(value);
+				setFailed(null);
+			} else {
+				// Failures in a row, whatever the wording: rephrasing doesn't help when the API is down.
+				setFailed((prev) => ({ text: value, times: (prev?.times ?? 0) + 1 }));
+			}
 		},
+		onSuccess: () => setFailed(null),
 		// Also after a refusal: "daily_cap" or "tutor_off" means this chat is out of date, and the
 		// refetch is what moves the composer to the state that says so.
 		// The pending turn is cleared only once the stored turns have arrived, or it would blink out
@@ -164,8 +176,11 @@ function TutorBody({
 	}, [turns, sending]);
 
 	const recap = <QuestionRecap prompt={prompt} answer={answer} />;
+	const unavailable = status.data?.modelAvailable === false;
+	const noConsent = chat.data?.ok === false && chat.data.reason === "no_consent";
 
-	if (chat.isPending) {
+	// Consent waits for the status, so a class with no API key never asks to send data nowhere.
+	if (chat.isPending || (noConsent && status.isPending)) {
 		return (
 			<Body>
 				<p className="text-sm text-muted-foreground">Memuat…</p>
@@ -177,6 +192,14 @@ function TutorBody({
 			<Body>
 				{recap}
 				<p className="text-sm text-destructive">Tutor tidak bisa dibuka. Coba lagi.</p>
+			</Body>
+		);
+	}
+	if (noConsent && unavailable) {
+		return (
+			<Body>
+				{recap}
+				<Fallback userId={userId} questionId={questionId} why="unavailable" />
 			</Body>
 		);
 	}
@@ -211,7 +234,7 @@ function TutorBody({
 	// One slot below the thread, so "can't send" is always said in the same place and only once.
 	// Unknown status is treated as available: the chat loaded, so the tutor is on for this class.
 	let slot: "ready" | "unavailable" | "daily_cap" = "ready";
-	if (status.data?.modelAvailable === false) slot = "unavailable";
+	if (unavailable) slot = "unavailable";
 	else if (repliesLeft === 0) slot = "daily_cap";
 
 	return (
@@ -219,12 +242,6 @@ function TutorBody({
 			scrollRef={scroll}
 			footer={
 				<>
-					{slot === "unavailable" ? (
-						<>
-							<p className="text-sm text-muted-foreground">Tutor belum tersedia.</p>
-							<Input disabled placeholder="Tulis pertanyaanmu" />
-						</>
-					) : null}
 					{slot === "daily_cap" ? (
 						<>
 							<p className="text-sm">
@@ -263,7 +280,7 @@ function TutorBody({
 						</form>
 					) : null}
 					<p role="alert" className="text-sm text-destructive empty:hidden">
-						{refusalMessage(send.error, SEND_REFUSED, "Tutor tidak menjawab. Coba kirim lagi.")}
+						{refusalMessage(send.error instanceof Refused ? send.error : null, SEND_REFUSED, "")}
 					</p>
 					<WithdrawConsent
 						onConfirm={() => withdraw.mutate()}
@@ -280,7 +297,22 @@ function TutorBody({
 				{attemptsLeft > 0 ? "tutor tidak memberi jawaban" : "tutor boleh membahas jawabannya"}
 			</p>
 
-			<Thread messages={messages} pending={sending} />
+			<Thread
+				messages={messages}
+				pending={sending}
+				canAsk={slot === "ready"}
+				failed={
+					failed && !sending && slot === "ready"
+						? { ...failed, retry: () => send.mutate(failed.text), busy: send.isPending }
+						: null
+				}
+			/>
+			{slot === "unavailable" ? (
+				<Fallback userId={userId} questionId={questionId} why="unavailable" afterThread />
+			) : null}
+			{slot === "ready" && !sending && failed && failed.times >= 2 ? (
+				<Fallback userId={userId} questionId={questionId} why="failed" afterThread />
+			) : null}
 		</Body>
 	);
 }
@@ -325,11 +357,17 @@ function QuestionRecap({ prompt, answer }: { prompt: string; answer: string }) {
 function Thread({
 	messages,
 	pending,
+	failed,
+	canAsk,
 }: {
 	messages: readonly TutorChatMessage[];
 	pending: string | null;
+	failed: { text: string; times: number; retry: () => void; busy: boolean } | null;
+	// False when nothing can be sent, so the empty chat doesn't invite a question.
+	canAsk: boolean;
 }) {
-	if (messages.length === 0 && !pending) {
+	if (messages.length === 0 && !pending && !failed) {
+		if (!canAsk) return null;
 		return (
 			<p className="text-sm text-muted-foreground">
 				Tulis apa yang membuatmu bingung. Tutor akan menuntunmu, bukan memberi jawabannya.
@@ -347,11 +385,38 @@ function Thread({
 					<Turn tutor text="Menjawab…" muted />
 				</>
 			) : null}
+			{failed ? (
+				<Turn tutor={false} text={failed.text}>
+					<span className="text-xs text-destructive">
+						{failed.times > 1 ? `Gagal terkirim ${failed.times} kali` : "Gagal terkirim"}
+					</span>
+					<Button
+						type="button"
+						variant="ghost"
+						size="xs"
+						className="-ml-2 justify-self-start text-primary"
+						disabled={failed.busy}
+						onClick={failed.retry}
+					>
+						<RotateCcw /> Coba lagi
+					</Button>
+				</Turn>
+			) : null}
 		</ol>
 	);
 }
 
-function Turn({ tutor, text, muted }: { tutor: boolean; text: string; muted?: boolean }) {
+function Turn({
+	tutor,
+	text,
+	muted,
+	children,
+}: {
+	tutor: boolean;
+	text: string;
+	muted?: boolean;
+	children?: React.ReactNode;
+}) {
 	return (
 		<li className="grid grid-cols-[3rem_1fr] gap-x-3 text-sm sm:grid-cols-[4.5rem_1fr]">
 			<span
@@ -359,14 +424,86 @@ function Turn({ tutor, text, muted }: { tutor: boolean; text: string; muted?: bo
 			>
 				{tutor ? "Tutor" : "Kamu"}
 			</span>
-			<span className={`min-w-0 wrap-anywhere text-pretty ${muted ? "text-muted-foreground" : ""}`}>
-				{text}
+			<span className="grid min-w-0 gap-1">
+				<span className={`wrap-anywhere text-pretty ${muted ? "text-muted-foreground" : ""}`}>
+					{text}
+				</span>
+				{children}
 			</span>
 		</li>
 	);
 }
 
-// Draft wording: PLAN.md lists it under open decisions until Afief approves it (UU PDP).
+// What the LMS already knows, for when the tutor can't answer. Only the pembahasan the student
+// may see now: none while attempts remain (docs/data-model.md).
+function Fallback({
+	userId,
+	questionId,
+	why,
+	afterThread,
+}: {
+	userId: string;
+	questionId: QuestionId;
+	why: "unavailable" | "failed";
+	// Below a chat it needs its own rule. Right under the question recap, that one is enough.
+	afterThread?: boolean;
+}) {
+	const fallback = useQuery(tutorFallbackQuery(userId, questionId));
+	const box = `grid gap-2 ${afterThread ? "border-t pt-3" : ""}`;
+	const ref = useRef<HTMLDivElement>(null);
+	const loaded = fallback.isSuccess;
+	// It appears under the failed message, below the fold, and it is the student's next step.
+	useEffect(() => {
+		if (loaded && why === "failed") ref.current?.scrollIntoView({ block: "end" });
+	}, [loaded, why]);
+	const lead =
+		why === "unavailable" ? "Tutor AI belum tersedia." : "Tutor belum bisa menjawab sekarang.";
+	if (fallback.isPending) return <p className="text-sm text-muted-foreground">Memuat…</p>;
+	if (fallback.isError || !fallback.data) {
+		return <p className="text-sm text-destructive">Pembahasan tidak bisa dibuka. Coba lagi.</p>;
+	}
+	if (!fallback.data.ok) return <p className="text-sm">{CHAT_REFUSED[fallback.data.reason]}</p>;
+
+	const { attemptsLeft, pembahasan } = fallback.data;
+	if (!pembahasan) {
+		return (
+			<div ref={ref} className={box}>
+				<p className="text-sm text-muted-foreground">
+					{lead} Pembahasan baru terbuka setelah percobaanmu habis.
+				</p>
+				<ol className="grid list-decimal gap-1.5 pl-5 text-sm marker:text-xs marker:text-muted-foreground">
+					<li>Baca ulang materi di bab ini.</li>
+					<li>Kerjakan lagi kuisnya. Sisa percobaanmu {attemptsLeft}.</li>
+					<li>Kalau masih bingung, tanya gurumu.</li>
+				</ol>
+			</div>
+		);
+	}
+	return (
+		<div ref={ref} className={box}>
+			<p className="text-sm text-muted-foreground">
+				{lead} Percobaanmu sudah habis, jadi pembahasan dari gurumu bisa kamu baca di sini.
+			</p>
+			<p className="text-sm font-medium">Pembahasan</p>
+			<p className="text-sm wrap-anywhere">
+				<span className="text-muted-foreground">Jawaban benar:</span> {pembahasan.correct}
+			</p>
+			{pembahasan.solution.trim() ? (
+				<p className="text-sm whitespace-pre-line wrap-anywhere text-pretty">
+					{pembahasan.solution}
+				</p>
+			) : null}
+			{pembahasan.feedback.trim() ? (
+				<p className="text-sm whitespace-pre-line wrap-anywhere text-pretty text-muted-foreground">
+					<span className="font-medium text-foreground">Catatan guru:</span> {pembahasan.feedback}
+				</p>
+			) : null}
+			<p className="text-sm text-muted-foreground">Kalau masih bingung, tanya gurumu.</p>
+		</div>
+	);
+}
+
+// Approved wording (PLAN.md, UU PDP). Change it only with Afief.
 function Consent() {
 	return (
 		<>

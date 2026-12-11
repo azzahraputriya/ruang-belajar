@@ -20,6 +20,7 @@ import {
 	setTutorConsent,
 	setTutorEnabled,
 	tutorChat,
+	tutorFallback,
 	tutorStatus,
 	tutorThreadMessages,
 } from "#/server/tutor";
@@ -465,6 +466,38 @@ describe("reading chats", () => {
 		await setTutorEnabled(guru, classId, false);
 		expect(await tutorThreadMessages(siswa, sent.threadId)).toMatchObject({ ok: true });
 		expect(await tutorChat(siswa, pilihanId)).toMatchObject({ reason: "tutor_off" });
+	});
+});
+
+describe("the fallback when the tutor can't answer", () => {
+	it("keeps the pembahasan back while attempts remain", async () => {
+		const { siswa, pilihanId } = await tutorReady();
+		const result = await tutorFallback(siswa, pilihanId);
+		expect(result).toEqual({ ok: true, attemptsLeft: 2, pembahasan: null });
+	});
+
+	it("shows the answer, the solution, and the feedback once the attempts run out", async () => {
+		const { siswa, pilihanId } = await tutorReady(1);
+		expect(await tutorFallback(siswa, pilihanId)).toEqual({
+			ok: true,
+			attemptsLeft: 0,
+			pembahasan: { correct: "b. 2 N", feedback: FEEDBACK, solution: SOLUTION },
+		});
+	});
+
+	it("needs no consent, since nothing goes to Anthropic", async () => {
+		const { siswa, classId, pilihanId } = await tutorReady(1);
+		await setTutorConsent(siswa, classId, false);
+		expect(await tutorFallback(siswa, pilihanId)).toMatchObject({ ok: true, attemptsLeft: 0 });
+	});
+
+	it("follows the same access rules as the chat", async () => {
+		const { guru, siswa, orang, lain, classId, pilihanId } = await tutorReady(1);
+		expect(await tutorFallback(orang, pilihanId)).toMatchObject({ ok: false, reason: "not_found" });
+		expect(await tutorFallback(guru, pilihanId)).toMatchObject({ ok: false, reason: "forbidden" });
+		expect(await tutorFallback(lain, pilihanId)).toMatchObject({ ok: false, reason: "not_wrong" });
+		await setTutorEnabled(guru, classId, false);
+		expect(await tutorFallback(siswa, pilihanId)).toMatchObject({ ok: false, reason: "tutor_off" });
 	});
 });
 
