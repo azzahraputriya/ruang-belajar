@@ -194,7 +194,7 @@ export function SubmissionSheet({ userId, classId, step, dueAt, nextStepId }: Sh
 				<GradeResult submission={sub} rubric={rubric} className="mt-8 border-t pt-6" />
 			) : null}
 
-			<section aria-labelledby="jawaban" className="mt-8 grid gap-3 border-t pt-6">
+			<section aria-labelledby="jawaban" className="mt-8 grid grid-cols-1 gap-3 border-t pt-6">
 				<div className="flex flex-wrap items-baseline gap-x-2 text-sm">
 					<h2 id="jawaban" className="font-medium">
 						{assignment ? "Jawabanmu" : "Refleksimu"}
@@ -220,7 +220,7 @@ export function SubmissionSheet({ userId, classId, step, dueAt, nextStepId }: Sh
 							onChange={(e) => setText(e.target.value)}
 						/>
 					) : (
-						<p className="text-sm leading-6 whitespace-pre-wrap">{sub?.text}</p>
+						<p className="text-sm leading-6 whitespace-pre-wrap wrap-anywhere">{sub?.text}</p>
 					)
 				) : null}
 

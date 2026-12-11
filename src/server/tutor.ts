@@ -3,6 +3,7 @@
 import { type } from "arktype";
 import { and, asc, count, desc, eq, gte, max, sql } from "drizzle-orm";
 import { user } from "#/db/auth-schema.gen";
+import { byName } from "#/db/name-order";
 import { classMember, classTable } from "#/db/class-schema";
 import { db } from "#/db/client";
 import type { ClassId, QuestionId, TutorThreadId, UserId } from "#/db/ids";
@@ -394,7 +395,7 @@ export async function classTutorThreads(actor: UserId, classId: ClassId) {
 		.leftJoin(tutorMessage, eq(tutorMessage.threadId, tutorThread.id))
 		.where(eq(tutorThread.classId, classId))
 		.groupBy(tutorThread.id, user.username, user.name, question.stepId, question.prompt)
-		.orderBy(asc(user.name), desc(max(tutorMessage.createdAt)));
+		.orderBy(...byName, desc(max(tutorMessage.createdAt)));
 	return { ok: true, threads } as const;
 }
 

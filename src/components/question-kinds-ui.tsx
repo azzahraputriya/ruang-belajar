@@ -68,7 +68,7 @@ export const numberError = (q: QuizQuestion, draft: DraftAnswer | undefined) =>
 		: undefined;
 
 const CHOICE_ROW =
-	"flex items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted has-[[data-state=checked]]:bg-primary/5";
+	"flex items-start gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted has-[[data-state=checked]]:bg-primary/5 [&>button]:mt-0.5";
 
 // One question's answer control, by kind.
 export function AnswerInput({
@@ -94,8 +94,8 @@ export function AnswerInput({
 				{choices.map((c, i) => (
 					<label key={c.id} className={CHOICE_ROW}>
 						<RadioGroupItem value={c.id} />
-						<span className="w-4 text-muted-foreground">{letter(i)}</span>
-						{c.text}
+						<span className="w-4 shrink-0 text-muted-foreground">{letter(i)}</span>
+						<span className="min-w-0 wrap-anywhere">{c.text}</span>
 					</label>
 				))}
 			</RadioGroup>
@@ -119,8 +119,8 @@ export function AnswerInput({
 								)
 							}
 						/>
-						<span className="w-4 text-muted-foreground">{letter(i)}</span>
-						{c.text}
+						<span className="w-4 shrink-0 text-muted-foreground">{letter(i)}</span>
+						<span className="min-w-0 wrap-anywhere">{c.text}</span>
 					</label>
 				))}
 			</fieldset>

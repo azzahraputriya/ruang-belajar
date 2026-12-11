@@ -3,6 +3,7 @@
 import { type } from "arktype";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { user } from "#/db/auth-schema.gen";
+import { byName } from "#/db/name-order";
 import { classMember } from "#/db/class-schema";
 import { moduleTable, step } from "#/db/content-schema";
 import { db } from "#/db/client";
@@ -248,7 +249,7 @@ export async function quizAttempts(actor: UserId, stepId: StepId) {
 			),
 		)
 		.where(eq(quizAttempt.stepId, stepId))
-		.orderBy(asc(user.username), asc(quizAttempt.attemptNumber));
+		.orderBy(...byName, asc(quizAttempt.attemptNumber));
 	return {
 		ok: true,
 		attempts: attempts.map((a) => Object.assign(a, { answers: StoredAnswers.assert(a.answers) })),

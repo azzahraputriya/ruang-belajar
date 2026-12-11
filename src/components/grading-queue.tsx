@@ -57,8 +57,11 @@ export function GradingQueue({
 	}
 
 	return (
-		<div className="grid min-h-full md:grid-cols-[17rem_minmax(0,1fr)]">
-			<nav aria-label="Perlu dinilai" className="border-b py-3 md:border-r md:border-b-0">
+		<div className="grid min-h-full grid-cols-1 xl:grid-cols-[17rem_minmax(0,1fr)]">
+			<nav
+				aria-label="Perlu dinilai"
+				className="max-h-80 overflow-y-auto border-b py-3 xl:max-h-none xl:overflow-visible xl:border-r xl:border-b-0"
+			>
 				{groups.map((step) => (
 					<section key={step.id} aria-label={step.title} className="mb-4">
 						<h2 className="mx-2 flex px-2 py-1.5 text-xs font-medium text-muted-foreground">

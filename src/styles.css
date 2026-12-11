@@ -139,7 +139,7 @@
 /* Rendered markdown in steps. Kept small: react-markdown only emits plain elements, no classes. */
 @layer components {
 	.markdown {
-		@apply text-[15px] leading-7 break-words;
+		@apply text-[15px] leading-7 wrap-anywhere;
 	}
 	.markdown > * + * {
 		@apply mt-4;
@@ -181,5 +181,17 @@
 	}
 	.markdown hr {
 		@apply border-border;
+	}
+	/* As wide as its content up to the column, where long cells wrap. Cells keep whole words,
+	so a table wider than the screen scrolls in its wrapper instead of breaking every word. */
+	.markdown table {
+		@apply w-max max-w-full border-collapse text-sm leading-6 wrap-normal;
+	}
+	.markdown th,
+	.markdown td {
+		@apply border-b px-3 py-1.5 text-left align-top;
+	}
+	.markdown th {
+		@apply font-medium;
 	}
 }

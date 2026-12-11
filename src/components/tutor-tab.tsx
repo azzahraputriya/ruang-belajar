@@ -222,7 +222,7 @@ function ThreadSheet({
 				{thread ? (
 					<>
 						<SheetHeader className="border-b">
-							<SheetTitle>Percakapan {thread.name}</SheetTitle>
+							<SheetTitle className="pr-6">Percakapan {thread.name}</SheetTitle>
 							<SheetDescription>
 								Soal {number} · {stepTitle}
 							</SheetDescription>

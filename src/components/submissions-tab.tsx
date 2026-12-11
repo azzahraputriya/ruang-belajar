@@ -64,8 +64,11 @@ export function SubmissionsTab({
 	const late = students.filter((s) => s.submission?.late).length;
 
 	return (
-		<div className="mt-3 grid border-t md:grid-cols-[16rem_minmax(0,1fr)]">
-			<nav aria-label="Siswa" className="border-b py-2 md:border-r md:border-b-0">
+		<div className="mt-3 grid border-t grid-cols-1 xl:grid-cols-[16rem_minmax(0,1fr)]">
+			<nav
+				aria-label="Siswa"
+				className="max-h-80 overflow-y-auto border-b py-2 xl:max-h-none xl:overflow-visible xl:border-r xl:border-b-0"
+			>
 				<p className="px-4 py-1.5 text-xs text-muted-foreground">
 					{scored
 						? `${waitingOn(students, scored)} perlu dinilai`

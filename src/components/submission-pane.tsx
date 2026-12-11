@@ -95,7 +95,10 @@ export function SubmissionPane({
 	else if (submission.status === "returned") state = "Menunggu siswa mengumpulkan lagi.";
 
 	return (
-		<section aria-label={name} className="grid max-w-2xl content-start gap-4 px-4 py-6 md:px-8">
+		<section
+			aria-label={name}
+			className="grid max-w-2xl grid-cols-1 content-start gap-4 px-4 py-6 md:px-8"
+		>
 			<div>
 				<p className="text-xs text-muted-foreground">
 					{stepTitle}
@@ -120,7 +123,7 @@ export function SubmissionPane({
 				<ReturnNote comment={lastReturn.comment} at={lastReturn.at} />
 			) : null}
 			{submission?.text ? (
-				<p className="text-sm leading-6 whitespace-pre-wrap">{submission.text}</p>
+				<p className="text-sm leading-6 whitespace-pre-wrap wrap-anywhere">{submission.text}</p>
 			) : null}
 			{submission ? <FileList files={submission.files} /> : null}
 			{submission?.status === "graded" ? (
@@ -251,7 +254,7 @@ function GradeForm({
 				setPoints((p) => ({ ...p, [id]: e.target.value }));
 				clearProblem();
 			}}
-			className="h-8 w-16 tabular-nums"
+			className="h-8 w-16 shrink-0 tabular-nums"
 		/>
 	);
 
@@ -262,27 +265,27 @@ function GradeForm({
 	return (
 		<>
 			{scored ? (
-				<div className="grid gap-2">
+				<div className="grid grid-cols-1 gap-2">
 					{rubric ? (
 						<>
 							{rubric.map((c) => (
 								<label key={c.id} className="flex items-center gap-3 text-sm">
-									<span className="min-w-0 flex-1">
+									<span className="min-w-0 flex-1 wrap-anywhere">
 										{c.title}
 										{c.description ? (
 											<span className="block text-xs text-muted-foreground">{c.description}</span>
 										) : null}
 									</span>
 									{pointInput(c.id, `Poin ${c.title}`, c.maxPoints)}
-									<span className="w-12 whitespace-nowrap text-muted-foreground tabular-nums">
+									<span className="w-12 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
 										/ {c.maxPoints}
 									</span>
 								</label>
 							))}
 							<p className="flex items-center gap-3 border-t pt-2 text-sm">
 								<span className="flex-1 font-medium">Total</span>
-								<span className="w-16 px-2.5 font-semibold tabular-nums">{total}</span>
-								<span className="w-12 whitespace-nowrap text-muted-foreground tabular-nums">
+								<span className="w-16 shrink-0 px-2.5 font-semibold tabular-nums">{total}</span>
+								<span className="w-12 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
 									/ {rubricTotal(rubric)}
 								</span>
 							</p>
@@ -291,7 +294,7 @@ function GradeForm({
 						<label className="flex items-center gap-3 text-sm">
 							<span className="flex-1 font-medium">Nilai</span>
 							{pointInput("score", "Nilai", 100)}
-							<span className="w-12 whitespace-nowrap text-muted-foreground tabular-nums">
+							<span className="w-12 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
 								/ 100
 							</span>
 						</label>

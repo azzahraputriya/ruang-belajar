@@ -107,7 +107,9 @@ function PostItem({
 					/>
 				</div>
 			) : (
-				<p className="text-sm leading-6 text-pretty whitespace-pre-wrap">{post.body}</p>
+				<p className="text-sm leading-6 text-pretty whitespace-pre-wrap wrap-anywhere">
+					{post.body}
+				</p>
 			)}
 			<p role="alert" className="text-sm text-destructive empty:hidden">
 				{refusalMessage(remove.error, POST_REFUSED, "Tidak bisa menghapus. Coba lagi.")}

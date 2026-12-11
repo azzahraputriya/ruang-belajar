@@ -3,6 +3,7 @@
 import { type } from "arktype";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { user } from "#/db/auth-schema.gen";
+import { byName } from "#/db/name-order";
 import { classMember } from "#/db/class-schema";
 import { moduleTable, step } from "#/db/content-schema";
 import { db } from "#/db/client";
@@ -363,7 +364,7 @@ export async function listSubmissions(actor: UserId, stepId: StepId) {
 			and(eq(submission.studentId, classMember.userId), eq(submission.stepId, stepId)),
 		)
 		.where(and(eq(classMember.classId, access.classId), eq(classMember.role, "student")))
-		.orderBy(asc(user.username));
+		.orderBy(...byName);
 	const views = await viewsOf(
 		db,
 		rows.flatMap((r) => (r.submission ? [r.submission] : [])),
@@ -409,7 +410,7 @@ export async function gradingQueue(actor: UserId, classId: ClassId) {
 			.from(classMember)
 			.innerJoin(user, eq(user.id, classMember.userId))
 			.where(and(eq(classMember.classId, classId), eq(classMember.role, "student")))
-			.orderBy(asc(user.username)),
+			.orderBy(...byName),
 		// Only what "not handed in yet" needs, so drafts' and graded work's text stays in the database.
 		db
 			.select({

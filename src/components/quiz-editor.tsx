@@ -279,7 +279,7 @@ function KeyEditor({
 	const setChoice = (id: string, text: string) =>
 		onChange({ ...draft, choices: draft.choices.map((c) => (c.id === id ? { id, text } : c)) });
 	const rows = draft.choices.map((c, i) => (
-		<div key={c.id} className="flex items-center gap-2">
+		<div key={c.id} className="flex items-start gap-2 [&>button:first-child]:mt-1.5">
 			{single ? (
 				<RadioGroupItem value={c.id} aria-label={`${letter(i)} benar`} />
 			) : (
@@ -295,21 +295,32 @@ function KeyEditor({
 					}
 				/>
 			)}
-			<span className="w-4 text-center text-xs text-muted-foreground">{letter(i)}</span>
-			<Input
+			<span className="mt-1.5 w-4 shrink-0 text-center text-xs text-muted-foreground">
+				{letter(i)}
+			</span>
+			{/* Grows with the text, so a long choice stays readable. A choice is one line, so Enter saves
+			the question as it did when this was an input, and pasted line breaks become spaces. */}
+			<Textarea
 				id={i === 0 ? "q-choices" : undefined}
 				aria-label={`Pilihan ${letter(i)}`}
 				autoComplete="off"
 				maxLength={2000}
+				rows={1}
 				value={c.text}
-				onChange={(e) => setChoice(c.id, e.target.value)}
-				className="h-7"
+				onChange={(e) => setChoice(c.id, e.target.value.replace(/\r?\n/g, " "))}
+				onKeyDown={(e) => {
+					if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+					e.preventDefault();
+					e.currentTarget.form?.requestSubmit();
+				}}
+				className="min-h-7 min-w-0 flex-1 resize-none py-1"
 				{...(i === 0 ? invalidProps("q-choices", errors) : {})}
 			/>
 			<Button
 				type="button"
 				size="icon-xs"
 				variant="ghost"
+				className="mt-0.5"
 				aria-label={`Hapus pilihan ${letter(i)}`}
 				disabled={draft.choices.length <= 2}
 				onClick={() =>
@@ -548,7 +559,7 @@ export function QuizEditor(props: QuizEditorProps) {
 							autoComplete="off"
 							value={draft.title}
 							onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-							className="h-8 w-64 max-w-full font-medium"
+							className="h-8 min-w-0 flex-[1_1_16rem] font-medium"
 							{...invalidProps("title", stepErrors)}
 						/>
 						<QuizSettingsFields
@@ -585,9 +596,12 @@ export function QuizEditor(props: QuizEditorProps) {
 
 				<TabsContent
 					value="tulis"
-					className="mt-4 grid border-t md:grid-cols-[18rem_minmax(0,1fr)]"
+					className="mt-4 grid border-t grid-cols-1 xl:grid-cols-[18rem_minmax(0,1fr)]"
 				>
-					<nav aria-label="Soal" className="border-b py-2 md:border-r md:border-b-0">
+					<nav
+						aria-label="Soal"
+						className="max-h-80 overflow-y-auto border-b py-2 xl:max-h-none xl:overflow-visible xl:border-r xl:border-b-0"
+					>
 						<ol>
 							{questions.map((q, i) => {
 								const active = q.id === selected;
@@ -640,9 +654,9 @@ export function QuizEditor(props: QuizEditorProps) {
 						noValidate
 						onSubmit={onSubmitQuestion}
 						aria-label={heading}
-						className="grid max-w-2xl content-start gap-4 px-4 py-5 md:px-8"
+						className="grid max-w-2xl grid-cols-1 content-start gap-4 px-4 py-5 md:px-8"
 					>
-						<div className="flex items-center gap-2">
+						<div className="flex flex-wrap items-center gap-2">
 							<h2 className="text-sm font-medium">{heading}</h2>
 							<Select
 								value={qDraft.kind}

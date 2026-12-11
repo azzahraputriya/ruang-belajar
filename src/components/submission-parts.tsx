@@ -72,7 +72,7 @@ export function ReturnNote({ comment, at }: { comment: string; at: Date | null }
 				<CircleAlert aria-hidden="true" className="size-4" /> Dikembalikan
 				{at ? ` · ${formatDayTime(at)}` : null}
 			</p>
-			<p className="text-sm whitespace-pre-wrap">{comment}</p>
+			<p className="text-sm whitespace-pre-wrap wrap-anywhere">{comment}</p>
 		</div>
 	);
 }
@@ -169,7 +169,7 @@ export function GradeResult({
 			{submission.comment ? (
 				<>
 					<p className="mt-4 text-xs text-muted-foreground">Komentar guru</p>
-					<p className="mt-1 text-sm whitespace-pre-wrap">{submission.comment}</p>
+					<p className="mt-1 text-sm whitespace-pre-wrap wrap-anywhere">{submission.comment}</p>
 				</>
 			) : null}
 		</section>

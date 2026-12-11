@@ -95,7 +95,7 @@ export function EditorBar({ left, dirty, save, saveError, actionError, actions }
 	else if (isSuccess) state = "Tersimpan";
 
 	return (
-		<div className="grid gap-2">
+		<div className="grid grid-cols-1 gap-2">
 			<div className="flex flex-wrap items-center gap-1 text-sm">
 				{left}
 				<output className="ml-auto px-1 text-xs text-muted-foreground">{state}</output>
