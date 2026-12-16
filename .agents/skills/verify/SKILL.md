@@ -20,14 +20,14 @@ BETTER_AUTH_URL="http://localhost:$PORT" pnpm dev --port "$PORT"   # run in the 
 
 Wait until `curl -fsS -o /dev/null "http://localhost:$PORT/"` succeeds. If the change touches server code, routes, or `vite.config.ts`, also check the production build: `pnpm build`, then `PORT=$PORT BETTER_AUTH_URL=http://localhost:$PORT node --env-file=.env .output/server/index.mjs`. better-auth refuses requests from any origin but `BETTER_AUTH_URL`, so it must match the port.
 
-## 2. Drive it with the Playwright MCP
+## 2. Drive it in a real browser
 
-Load the tools with ToolSearch (`select:mcp__playwright__browser_navigate,mcp__playwright__browser_snapshot,mcp__playwright__browser_take_screenshot,mcp__playwright__browser_console_messages`), then:
+Use whatever browser automation tools your agent harness provides (for example, Playwright MCP or built-in browser/preview tools). If your harness uses deferred tool loading (such as Claude Code's `ToolSearch`), load the navigate, snapshot, screenshot, and console-message tools first. Then:
 
 1. Navigate to `http://localhost:$PORT/<page>`.
-2. Act as the user would. Click, type, and submit with the MCP tools. Never call app internals.
-3. After each step that matters, take a screenshot into `.playwright-mcp/<branch>/<step>.png`. The MCP can only write inside the repo, and git ignores that folder. Use a 1280x800 viewport, and a 390x844 one for any screen students use on a phone.
-4. Read `browser_console_messages`. Any error fails the check.
+2. Act as the user would. Click, type, and submit through the browser UI. Never call app internals.
+3. After each step that matters, take a screenshot into `.playwright-mcp/<branch>/<step>.png` (git ignores that folder). Use a 1280x800 viewport, and a 390x844 one for any screen students use on a phone.
+4. Read the browser console messages. Any error fails the check.
 
 Write each check as a pass rule before you run it, such as "after sign-up, the page shows the display name". A step passes only when its screenshot shows that.
 

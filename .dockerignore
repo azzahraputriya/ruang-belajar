@@ -2,6 +2,7 @@ node_modules
 .output
 .git
 .claude
+.agents
 mocks
 .playwright-mcp
 .env*
